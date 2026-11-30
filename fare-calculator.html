@@ -149,7 +149,25 @@ document.addEventListener('click', function(e){
     <h2>Trip details</h2>
     <div class="row">
       <div><label for="rideDate">Date</label><input id="rideDate" type="date"></div>
-      <div><label for="pickupTime">Pickup time</label><input id="pickupTime" type="time"></div>
+      <div><label for="pickupTime">Pickup time</label>
+        <div style="display:flex;gap:8px">
+          <input id="pickupTime" type="text" inputmode="numeric" placeholder="5:55" style="flex:1">
+          <select id="pickupAmpm" aria-label="Pickup AM or PM" style="flex:0 0 92px;width:auto">
+            <option value="">AM/PM</option><option value="AM">AM</option><option value="PM">PM</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="row" id="returnRow" style="display:none">
+      <div><label for="returnTime">Return pickup time</label>
+        <div style="display:flex;gap:8px">
+          <input id="returnTime" type="text" inputmode="numeric" placeholder="6:00" style="flex:1">
+          <select id="returnAmpm" aria-label="Return AM or PM" style="flex:0 0 92px;width:auto">
+            <option value="">AM/PM</option><option value="AM">AM</option><option value="PM">PM</option>
+          </select>
+        </div>
+      </div>
+      <div></div>
     </div>
     <div class="row">
       <div><label for="passengers">Passengers</label>
@@ -470,7 +488,34 @@ function goStep(n){
   document.querySelectorAll(".step").forEach(s=>s.classList.remove("show"));
   document.getElementById("step"+n).classList.add("show");
   document.querySelectorAll("#stepBar div").forEach(d=>d.classList.toggle("on", +d.dataset.s===n));
+  if(n===2){ const rr=document.getElementById("returnRow"); if(rr) rr.style.display=(TRIP&&TRIP.legs===2)?"":"none"; }
   window.scrollTo({top:0,behavior:"smooth"});
+}
+
+// ===== BOOKING-FORM VALIDATION (Nov 30, 2026 — David approved the form fixes) =====
+// Three real leads in one weekend (Angela, Mona, Jakiya) arrived with gaps
+// that cost dispatch time and nearly lost rides:
+//  1. Pickup times submitted as a bare "05:55" with no AM/PM — the old
+//     <input type="time"> value is 24-hour text, so dispatch could not tell
+//     AM from PM. Times are now entered as 12-hour text plus an explicit
+//     AM/PM choice, and nothing validates without the period chosen.
+//  2. An address that named only a street ("Kings Rd, Shelby") with no house
+//     number, leaving the driver hunting. Pickup and destination must carry
+//     a street number before the fare will run.
+//  3. A round trip with no return pickup time. Round trips now require one.
+function parseTime12(raw, ampm){
+  if(!ampm) return null; // AM/PM must be explicitly chosen — never assumed
+  const m=String(raw||"").trim().match(/^(\d{1,2}):(\d{2})$/);
+  if(!m) return null;
+  const h=parseInt(m[1],10), min=parseInt(m[2],10);
+  if(h<1||h>12||min>59) return null;
+  return { display: h+":"+m[2]+" "+ampm, hour24: (h%12)+(ampm==="PM"?12:0) };
+}
+function hasHouseNumber(addr){
+  // A street number = digits followed by a street-name word ("825 W Dixon
+  // Blvd", "Governor's Inn, 825 W Dixon Blvd", airport addresses with the
+  // number mid-string). A ZIP never qualifies: it is not followed by a word.
+  return /(?:^|[\s,])\d{1,6}[A-Za-z]?\s+[A-Za-z]/.test(String(addr||""));
 }
 
 async function calculate(){
@@ -480,6 +525,8 @@ async function calculate(){
   const pickup=document.getElementById("pickup").value.trim();
   const dropoff=document.getElementById("dropoff").value.trim();
   if(!pickup||!dropoff){ showError("errorBox","Please enter both a pickup and a destination address."); return; }
+  if(!hasHouseNumber(pickup)){ showError("errorBox","Please include the house number in your pickup address — for example, 825 W Dixon Blvd, Shelby, NC — so your driver can find you."); return; }
+  if(!hasHouseNumber(dropoff)){ showError("errorBox","Please include the house number in your destination address — for example, 825 W Dixon Blvd, Shelby, NC."); return; }
   const stopCount=+document.getElementById("stops").value;
   const stopTexts=[];
   for(let i=1;i<=stopCount;i++){
@@ -545,16 +592,24 @@ async function calculate(){
 function reviewBooking(){
   document.getElementById("errorBox2").classList.remove("show");
   const date=document.getElementById("rideDate").value;
-  const time=document.getElementById("pickupTime").value;
   const name=document.getElementById("riderName").value.trim();
   const phone=document.getElementById("phone").value.trim();
-  if(!date||!time||!name||!phone){ showError("errorBox2","Please add the date, pickup time, rider name, and a mobile phone so dispatch can reach you."); return; }
-  TRIP.date=date; TRIP.time=time; TRIP.name=name; TRIP.phone=phone;
+  if(!date||!name||!phone){ showError("errorBox2","Please add the date, rider name, and a mobile phone so dispatch can reach you."); return; }
+  const pt=parseTime12(document.getElementById("pickupTime").value, document.getElementById("pickupAmpm").value);
+  if(!pt){ showError("errorBox2","Please enter your pickup time (like 5:55) and choose AM or PM — dispatch needs to know which one you mean."); return; }
+  const time=pt.display;
+  let returnTime="";
+  if(TRIP.legs===2){
+    const rt=parseTime12(document.getElementById("returnTime").value, document.getElementById("returnAmpm").value);
+    if(!rt){ showError("errorBox2","This is a round trip — please add your return pickup time and choose AM or PM so dispatch can schedule your ride back."); return; }
+    returnTime=rt.display;
+  }
+  TRIP.date=date; TRIP.time=time; TRIP.returnTime=returnTime; TRIP.name=name; TRIP.phone=phone;
   TRIP.passengers=document.getElementById("passengers").value;
   TRIP.heard=document.getElementById("heard").value;
   TRIP.notes=document.getElementById("notes").value.trim();
   // Early pickup fee if before 5:00 AM (added per affected leg — outbound here)
-  const hour=parseInt(time.split(":")[0],10);
+  const hour=pt.hour24;
   if(hour<5 && TRIP.earlyFee===0){
     TRIP.earlyFee=RATES.earlyPickupFee; TRIP.transportation+=RATES.earlyPickupFee;
     applyDecPromo(TRIP); // recompute total (December Special re-applies on the adjusted fare)
@@ -619,6 +674,7 @@ async function sendBooking(){
   fd.append("Stop Addresses", (TRIP.stopsList&&TRIP.stopsList.length)?TRIP.stopsList.join(" | "):"None");
   fd.append("Trip Date", TRIP.date);
   fd.append("Pickup Time", TRIP.time);
+  if(TRIP.legs===2) fd.append("Return Pickup Time", TRIP.returnTime);
   fd.append("Passengers", TRIP.passengers);
   fd.append("Round Trip", TRIP.legs===2 ? "Yes" : "No");
   fd.append("Distance (miles)", TRIP.miles.toFixed(1));
@@ -655,7 +711,7 @@ async function sendBooking(){
     let fs="";
     fs+=`<tr><td>Ride</td><td>${TRIP.pickup} → ${TRIP.dropoff}</td></tr>`;
     if(TRIP.stopsList) TRIP.stopsList.forEach((s,i)=>{ fs+=`<tr><td>Stop ${i+1}</td><td>${s}</td></tr>`; });
-    fs+=`<tr><td>When</td><td>${TRIP.date} at ${TRIP.time}${TRIP.legs===2?" · round trip":""}</td></tr>`;
+    fs+=`<tr><td>When</td><td>${TRIP.date} at ${TRIP.time}${TRIP.legs===2?" · round trip · return pickup "+TRIP.returnTime:""}</td></tr>`;
     fs+=`<tr><td>Rider</td><td>${TRIP.name} · ${TRIP.passengers} passenger(s)</td></tr>`;
     fs+=`<tr><td>Trip</td><td>${TRIP.miles.toFixed(1)} mi · about ${Math.round(TRIP.minutes)} min</td></tr>`;
     fs+=`<tr><td>Transportation fare</td><td>${money(TRIP.transportation)}</td></tr>`;

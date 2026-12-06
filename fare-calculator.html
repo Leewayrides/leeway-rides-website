@@ -254,6 +254,7 @@ const AIRPORT_WORDS = ["airport","clt","gsp","avl","charlotte douglas",
 const WEB3FORMS_KEY = "a5f6de0a-7809-4119-b0e9-62eb6bcd4c28"; // same public form key used across the site
 const SQUARE_PAY_LINK = "https://square.link/u/6IZt9aih"; // David's Square "Pay Your Fare" link (buyer-entered amount, verified live Nov 5, 2026) — the confirmation screen shows the pay step (upfront payments, David's Nov 5 decision).
 const STATUS_API = "https://leeway-holds.ltsconnectnetwork.workers.dev"; // payment-status service (Nov 7, 2026): the "Check my ride status" button asks it whether the rider's Square payment landed; it answers only once the Worker's Square key is set, and the page degrades gracefully until then.
+const DISPATCH_SITE_KEY = "__SET_DISPATCH_KEY__"; // shared key for the holds service's /pay-link + /bookings endpoints (Dec 5, 2026): must match the DISPATCH_KEY secret set on the Worker. Until it matches, the service stays inactive and the page falls back to the generic Square pay link below — nothing breaks. See IMPLEMENTATION-NOTES.md.
 let TRIP = null; // holds the computed booking
 
 function money(n){ return "$" + n.toFixed(2); }
@@ -665,6 +666,18 @@ async function sendBooking(){
   document.getElementById("errorBox3").classList.remove("show");
   const ref="LR-" + Math.random().toString(36).slice(2,8).toUpperCase();
   TRIP.ref=ref;
+  btn.disabled=true; btn.textContent="Sending…";
+  // Pre-filled pay link (Dec 5, 2026): ask the holds service for a Square
+  // payment link with this booking's EXACT total already in it, so the rider
+  // never types an amount. If the service is off, not switched on yet, or
+  // unreachable, payUrl stays the generic Square link and nothing changes.
+  let payUrl=SQUARE_PAY_LINK, payOrderId=null, payPrefilled=false;
+  if(SQUARE_PAY_LINK){
+    try{
+      const pr=await fetch(STATUS_API + "/pay-link", { method:"POST", headers:{ "Content-Type":"application/json", "X-Dispatch-Key": DISPATCH_SITE_KEY }, body: JSON.stringify({ ref: ref, name: TRIP.name, amount_cents: Math.round(TRIP.total*100), pickup: TRIP.pickup, dropoff: TRIP.dropoff, date: TRIP.date, time: TRIP.time }) });
+      if(pr.ok){ const pj=await pr.json().catch(() => ({})); if(pj && pj.url){ payUrl=pj.url; payOrderId=pj.order_id || null; payPrefilled=true; } }
+    }catch(e){ /* fall back to the generic link */ }
+  }
   const fd=new FormData();
   fd.append("access_key", WEB3FORMS_KEY);
   fd.append("subject", "New Booking Request (Fare Calculator) — " + ref);
@@ -690,16 +703,23 @@ async function sendBooking(){
   fd.append("Booking Fee", money(RATES.bookingFee));
   fd.append("Total", money(TRIP.total));
   fd.append("December Special Promo", TRIP.promo ? ("APPLIED — 25% off airport/train/bus trip booked online Dec 1-22. Regular total " + money(TRIP.totalBeforePromo) + " -> promo total " + money(TRIP.total) + " (rider saved " + money(TRIP.promoSavings) + ")") : "Not applied");
-  fd.append("Payment", SQUARE_PAY_LINK ? ("UPFRONT — customer was shown the Square pay link for " + money(TRIP.total) + " on the confirmation screen. Match the incoming Square payment by customer name + an amount at or just above the fare total (the customer may add a tip on Square's screen — the fare portion is " + money(TRIP.total) + ", ref " + ref + ") before confirming the ride. If we can't cover the ride, refund in full in the Square app.") : "Not collected on the site — dispatch sends the Square payment link after confirming (interim flow).");
+  fd.append("Payment", SQUARE_PAY_LINK ? (payPrefilled ? ("UPFRONT — customer was shown a PRE-FILLED Square payment link for exactly " + money(TRIP.total) + " on the confirmation screen (no amount to type, ref " + ref + "). Match the incoming Square payment by customer name + amount before confirming the ride. If we can't cover the ride, refund in full in the Square app.") : ("UPFRONT — customer was shown the Square pay link for " + money(TRIP.total) + " on the confirmation screen. Match the incoming Square payment by customer name + an amount at or just above the fare total (the customer may add a tip on Square's screen — the fare portion is " + money(TRIP.total) + ", ref " + ref + ") before confirming the ride. If we can't cover the ride, refund in full in the Square app.")) : "Not collected on the site — dispatch sends the Square payment link after confirming (interim flow).");
   fd.append("Dispatch Flags", TRIP.flags.length ? TRIP.flags.join("; ") : "None");
   fd.append("How Did You Hear About Us?", TRIP.heard || "Not stated");
   fd.append("Notes", TRIP.notes || "None");
-  btn.disabled=true; btn.textContent="Sending…";
   try{
     const res=await fetch("https://api.web3forms.com/submit", { method:"POST", body: fd });
     const json=await res.json();
     if(res.status!==200 || !json.success) throw new Error("submit failed");
     if(window.gtag){ gtag('event', 'quote_submission', {page_path: location.pathname, source: 'fare_calculator'}); }
+    // Register the booking with the holds service so its cron can send ONE
+    // reminder if the fare is still unpaid ~15 minutes from now (Dec 5, 2026).
+    // Best-effort: a failure here never affects the confirmation screen.
+    if(payPrefilled){
+      try{
+        await fetch(STATUS_API + "/bookings", { method:"POST", headers:{ "Content-Type":"application/json", "X-Dispatch-Key": DISPATCH_SITE_KEY }, body: JSON.stringify({ ref: ref, name: TRIP.name, email: TRIP.email || "", phone: TRIP.phone, amount_cents: Math.round(TRIP.total*100), pay_url: payUrl, order_id: payOrderId, trip: TRIP.pickup + " → " + TRIP.dropoff + " · " + TRIP.date + " at " + TRIP.time }) });
+      }catch(e){ /* nudge registration is best-effort */ }
+    }
     const cb=document.getElementById("confirmBox");
     const firstName=(TRIP.name||"").trim().split(/\s+/)[0] || "there";
     if(SQUARE_PAY_LINK){
@@ -707,8 +727,10 @@ async function sendBooking(){
       const pp=document.getElementById("payPanel");
       pp.style.display="block";
       pp.innerHTML=`<div style="font-size:19px;font-weight:800;color:#3b1d5e">Pay your fare: ${money(TRIP.total)}</div>
-      <p style="margin:8px 0">Tap the button, enter <strong>${money(TRIP.total)}</strong>, and pay with the <strong>same name</strong> as this booking so dispatch can match your payment. One heads-up: Square shows a tip option with 15% already picked — your fare is exactly <strong>${money(TRIP.total)}</strong>. Set the tip to <strong>Other → 0</strong> to pay just your fare, or leave it as a tip for your driver.</p>
-      <a href="${SQUARE_PAY_LINK}" target="_blank" rel="noopener" style="display:inline-block;background:#3b1d5e;color:#fff;font-weight:700;padding:13px 20px;border-radius:10px;text-decoration:none">Pay ${money(TRIP.total)} with Square →</a>
+      ${payPrefilled
+        ? `<p style="margin:8px 0">Tap the button — your exact fare of <strong>${money(TRIP.total)}</strong> is already filled in. Just pay with the <strong>same name</strong> as this booking so dispatch can match your payment. No amount to type, no tip screen.</p>`
+        : `<p style="margin:8px 0">Tap the button, enter <strong>${money(TRIP.total)}</strong>, and pay with the <strong>same name</strong> as this booking so dispatch can match your payment. One heads-up: Square shows a tip option with 15% already picked — your fare is exactly <strong>${money(TRIP.total)}</strong>. Set the tip to <strong>Other → 0</strong> to pay just your fare, or leave it as a tip for your driver.</p>`}
+      <a href="${payUrl}" target="_blank" rel="noopener" style="display:inline-block;background:#3b1d5e;color:#fff;font-weight:700;padding:13px 20px;border-radius:10px;text-decoration:none">Pay ${money(TRIP.total)} with Square →</a>
       <p class="note" style="margin-top:8px">Secure checkout on Square's own site. Paid but we can't cover your ride? We refund you in full.</p>
       <button type="button" onclick="checkRideStatus(TRIP.name, String(TRIP.total), document.getElementById('statusPanel'), TRIP)" style="margin-top:6px">I've paid — check my ride status</button>`;
     } else if(TRIP.daysOut>6){

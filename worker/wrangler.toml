@@ -1,0 +1,32 @@
+# leeway-holds — Cloudflare Worker config (source of truth for deploys).
+#
+# This Worker was originally created in the Cloudflare dashboard. This file
+# was added Dec 5, 2026 alongside leeway-holds.js so the Worker can be
+# deployed from this repo with `wrangler deploy`. If you deploy from the
+# dashboard instead, mirror these settings by hand (see IMPLEMENTATION-NOTES.md).
+#
+# Secrets are NEVER stored here. Set them in the dashboard
+# (Worker → Settings → Variables and Secrets) or with `wrangler secret put`:
+#   SQUARE_ACCESS_TOKEN   (required — Square access token)
+#   DISPATCH_KEY          (required — must match DISPATCH_SITE_KEY in
+#                          fare-calculator.html)
+#   EMAIL_API_KEY         (optional — Resend key for customer nudge emails)
+#   NUDGE_FROM            (optional — From address for nudge emails)
+
+name = "leeway-holds"
+main = "leeway-holds.js"
+compatibility_date = "2024-12-01"
+
+# Unpaid-booking nudge: check registered bookings every minute so the
+# reminder goes out 15–16 minutes after an unpaid submit.
+# (Free-plan alternative: "*/5 * * * *" → nudge lands 15–20 minutes after.)
+[triggers]
+crons = ["* * * * *"]
+
+# Bookings registered for the nudge live here.
+# BEFORE DEPLOYING: create the namespace (dashboard → Storage & Databases →
+# KV → Create namespace, name it "leeway-holds-bookings") and paste its id
+# below, replacing PASTE_KV_NAMESPACE_ID.
+[[kv_namespaces]]
+binding = "HOLDS"
+id = "PASTE_KV_NAMESPACE_ID"

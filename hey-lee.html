@@ -550,18 +550,83 @@ document.addEventListener('click', function(e){
     };
   } else { micBtn.disabled=true; }
 
+  // ===== NATURAL VOICE SELECTION (Dec 6, 2026 — David's fix) =====
+  // The old picker took the FIRST en-US voice on the device, which is
+  // usually the most robotic one. Now Hey Lee ranks the available
+  // voices and caches the best one: natural / neural voices first
+  // (Microsoft "Online (Natural)", Google neural, etc.), then
+  // Google US English, Apple Samantha, enhanced / premium voices,
+  // and Microsoft's Aria / Jenny — falling back to any en-US voice,
+  // then any English voice. Spanish keeps the original logic
+  // (first es voice). Voices often load asynchronously, so the
+  // cache is refreshed whenever the browser reports a change.
+  var bestVoiceEn=null, bestVoiceEs=null;
+  function pickBestVoiceEn(vs){
+    function first(match){ for(var i=0;i<vs.length;i++){ if(match(vs[i])) return vs[i]; } return null; }
+    function isEn(v){ return /^en([-_]|$)/i.test(v.lang||''); }
+    function isEnUS(v){ return /^en[-_]US/i.test(v.lang||''); }
+    function nameHas(v,re){ return re.test(v.name||''); }
+    return first(function(v){ return isEn(v) && nameHas(v,/natural/i); })
+        || first(function(v){ return isEn(v) && nameHas(v,/neural/i); })
+        || first(function(v){ return nameHas(v,/google us english/i); })
+        || first(function(v){ return nameHas(v,/samantha/i); })
+        || first(function(v){ return isEn(v) && nameHas(v,/enhanced|premium/i); })
+        || first(function(v){ return isEn(v) && nameHas(v,/\b(aria|jenny)\b/i); })
+        || first(function(v){ return isEnUS(v); })
+        || first(function(v){ return isEn(v); })
+        || null;
+  }
+  function refreshVoices(){
+    if(!('speechSynthesis' in window)) return;
+    try{
+      var vs=window.speechSynthesis.getVoices();
+      if(!vs || !vs.length) return;
+      bestVoiceEn=pickBestVoiceEn(vs);
+      bestVoiceEs=null;
+      for(var i=0;i<vs.length;i++){ if(/^es/i.test(vs[i].lang||'')){ bestVoiceEs=vs[i]; break; } }
+    }catch(e){}
+  }
+  // Split a reply into sentence-sized chunks so Hey Lee pauses
+  // naturally between sentences instead of running on in one breath.
+  // A single very long sentence is broken at commas so no one
+  // utterance runs excessively long.
+  function splitSentences(text){
+    var parts=String(text||'').match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g)||[];
+    var out=[];
+    for(var i=0;i<parts.length;i++){
+      var s=parts[i].replace(/^\s+|\s+$/g,'');
+      if(!s) continue;
+      while(s.length>200){
+        var cut=s.lastIndexOf(', ',200);
+        if(cut<80) cut=s.lastIndexOf(' ',200);
+        if(cut<80) break;
+        out.push(s.slice(0,cut+1)); s=s.slice(cut+1).replace(/^\s+/,'');
+      }
+      if(s) out.push(s);
+    }
+    return out.length?out:[String(text||'')];
+  }
   function speak(text){
     if(!voiceOut.checked || !('speechSynthesis' in window)) return;
     try{
       window.speechSynthesis.cancel();
-      var u=new SpeechSynthesisUtterance(text); u.rate=1.0;
-      u.lang=(lang==='es')?'es-US':'en-US';
-      var vs=window.speechSynthesis.getVoices(), want=(lang==='es') ? /^es/i : /^en[-_]US/i;
-      for(var i=0;i<vs.length;i++){ if(want.test(vs[i].lang)){ u.voice=vs[i]; break; } }
-      window.speechSynthesis.speak(u);
+      if(!bestVoiceEn && !bestVoiceEs) refreshVoices();
+      var isEs=(lang==='es');
+      var voice=isEs?bestVoiceEs:bestVoiceEn;
+      var chunks=splitSentences(text);
+      for(var i=0;i<chunks.length;i++){
+        var u=new SpeechSynthesisUtterance(chunks[i]);
+        u.rate=0.95; u.pitch=1.0;
+        u.lang=isEs?'es-US':'en-US';
+        if(voice) u.voice=voice;
+        window.speechSynthesis.speak(u);
+      }
     }catch(e){}
   }
-  if('speechSynthesis' in window){ window.speechSynthesis.onvoiceschanged=function(){}; }
+  if('speechSynthesis' in window){
+    refreshVoices();
+    window.speechSynthesis.onvoiceschanged=function(){ refreshVoices(); };
+  }
 
   function addMsg(text, who){ var d=document.createElement('div'); d.className='msg '+who; d.textContent=text; chat.appendChild(d); chat.scrollTop=chat.scrollHeight; }
   function leeSay(text){ addMsg(text,'lee'); speak(text); }

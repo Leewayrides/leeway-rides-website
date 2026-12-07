@@ -24,9 +24,10 @@ compatibility_date = "2024-12-01"
 crons = ["* * * * *"]
 
 # Bookings registered for the nudge live here.
-# BEFORE DEPLOYING: create the namespace (dashboard → Storage & Databases →
-# KV → Create namespace, name it "leeway-holds-bookings") and paste its id
-# below, replacing PASTE_KV_NAMESPACE_ID.
+# Namespace CREATED Dec 7, 2026 via the Cloudflare API (title
+# "leeway-holds-bookings"); id below is real. It still has to be BOUND to
+# the Worker at deploy time (dashboard: Worker → Settings → Bindings →
+# KV namespace → HOLDS → leeway-holds-bookings).
 [[kv_namespaces]]
 binding = "HOLDS"
-id = "PASTE_KV_NAMESPACE_ID"
+id = "5a3fb3b9465f48c595a230e52de003c4"

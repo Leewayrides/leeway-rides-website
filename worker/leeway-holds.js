@@ -1,45 +1,157 @@
-// ============================================================================
-// leeway-holds — Cloudflare Worker for leewayrides.com
+// Leeway Rides — Square UPFRONT payment service (Cloudflare Worker)
+// Built Nov 5, 2026 for LTS Connect Network Inc. Model revised Nov 5, 2026
+// (David's decision): customers pay IN FULL on the website at booking time —
+// no authorize/capture holds. If dispatch cannot cover a ride, dispatch
+// refunds the payment in full from the dispatch page.
 //
-// Endpoints (all POST, JSON):
-//   /pay-link       Create a Square payment link for a booking's EXACT total,
-//                   so the customer never types an amount. (Dec 5, 2026)
-//   /bookings       Register a just-submitted booking so the unpaid nudge
-//                   cron can watch it. (Dec 5, 2026)
-//   /payment-status Pre-existing endpoint (Nov 7, 2026): the fare calculator's
-//                   "Check my ride status" button. The handler below is a
-//                   reference re-implementation matching the response shape
-//                   the page already expects — if the live Worker's deployed
-//                   handler differs, KEEP the deployed one and merge only the
-//                   new routes + cron from this file. See IMPLEMENTATION-NOTES.md.
+// What this does:
+//   POST /charge    — a customer's browser sends a Square card token (from the
+//                     Square Web Payments SDK on leewayrides.com) plus the fare
+//                     total. This Worker creates a Square payment with
+//                     autocomplete=true: a completed charge (status COMPLETED).
+//   GET  /payments  — dispatch only (X-Dispatch-Key header): recent payments.
+//   POST /refund    — dispatch only: refunds a payment IN FULL (ride not covered).
+//   POST /payment-status — customer-facing (added Nov 7, 2026, David's approval):
+//                     the fare calculator's "Check my ride status" button sends
+//                     the rider's name + fare total; this searches Square Orders
+//                     (payment-link checkouts land as orders) from the last 48h
+//                     for a surname match with a total at or just above the fare
+//                     (a tip may be added). Match = payment received, and the
+//                     calculator shows the customer RIDE CONFIRMED. This is what
+//                     lets a customer SEE that their trip is confirmed instead of
+//                     only "REQUESTED — dispatch confirming."
+//   GET  /dispatch  — a simple dispatch web page (key-gated in the page itself)
+//                     listing recent payments with one-tap Refund buttons.
+//                     Michelle uses this page — she needs NO Square account.
 //
-// Cron (every minute, see wrangler.toml):
-//   Unpaid-booking nudge — ~15 minutes after a registered booking is still
-//   unpaid, send ONE reminder (customer email if EMAIL_API_KEY is set,
-//   otherwise a heads-up to dispatch via Web3Forms so dispatch can follow
-//   up by phone/text, which is how Leeway actually confirms rides).
+// Secrets (set in the Cloudflare dashboard, NEVER in this file):
+//   SQUARE_ACCESS_TOKEN  — Square PRODUCTION access token (LTS Connect app)
+//   SQUARE_LOCATION_ID   — Square location ID for LTS Connect (a plain variable)
+//   DISPATCH_KEY         — a password David picks; gates /payments and /refund
 //
-// Required Worker secrets (Cloudflare dashboard → Worker → Settings →
-// Variables and Secrets). NOTHING secret is hardcoded in this file:
-//   SQUARE_ACCESS_TOKEN  Square access token for Leeway's Square account.
-//   DISPATCH_KEY         Shared secret the site sends as X-Dispatch-Key.
-//                        Must match DISPATCH_SITE_KEY in fare-calculator.html.
-// Optional:
-//   EMAIL_API_KEY        Resend API key; enables emailing the nudge straight
-//                        to the customer. Without it the nudge goes to dispatch.
-//   NUDGE_FROM           From address for nudge emails (needs a domain
-//                        verified with the email provider).
-// Bindings:
-//   HOLDS                KV namespace holding registered bookings (nudge).
-//
-// Graceful degradation is the design rule: if the secrets are not set, the
-// endpoints answer 503 { active:false } and the website falls back to the
-// generic Square pay link — exactly how /payment-status already behaves.
-// ============================================================================
+// Card numbers never touch this Worker or leewayrides.com — the Square SDK
+// turns the card into a one-time token in the customer's browser.
 
-const SQUARE_API = "https://connect.squareup.com/v2";
+// MERGE NOTE (Dec 7, 2026): POST /pay-link, POST /bookings and the
+// unpaid-nudge cron were merged into this LIVE file from branch
+// feature/prefill-pay-nudge. Everything that was already live is preserved
+// verbatim — in particular the /payment-status handler below is the deployed
+// Nov 7 handler (Square Orders search by surname + fare window over 48h);
+// it was deliberately NOT replaced by the branch's reference
+// re-implementation, which matched differently (exact-amount Payments
+// search). Extra bindings for the new pieces: HOLDS (KV namespace
+// leeway-holds-bookings). Cron trigger: every minute (see wrangler.toml).
+
+const SQUARE_HOST = "https://connect.squareup.com";
 const SQUARE_VERSION = "2024-12-18";
 const ALLOWED_ORIGINS = ["https://leewayrides.com", "https://www.leewayrides.com"];
+
+function corsHeaders(request) {
+  const origin = request.headers.get("Origin") || "";
+  const allow = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  return {
+    "Access-Control-Allow-Origin": allow,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, X-Dispatch-Key",
+    "Access-Control-Max-Age": "86400",
+  };
+}
+
+function json(request, obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { "Content-Type": "application/json", ...corsHeaders(request) },
+  });
+}
+
+async function square(env, method, path, body) {
+  const res = await fetch(SQUARE_HOST + path, {
+    method,
+    headers: {
+      "Authorization": "Bearer " + env.SQUARE_ACCESS_TOKEN,
+      "Square-Version": SQUARE_VERSION,
+      "Content-Type": "application/json",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+function dispatchAuthorized(request, env) {
+  const key = request.headers.get("X-Dispatch-Key") || "";
+  return env.DISPATCH_KEY && key.length > 0 && key === env.DISPATCH_KEY;
+}
+
+function squareErr(data, fallback) {
+  return (data.errors && data.errors[0] && (data.errors[0].detail || data.errors[0].code)) || fallback;
+}
+
+const DISPATCH_PAGE = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leeway Dispatch — Payments</title>
+<style>
+  body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f7f4fb;color:#241433;margin:0;padding:18px}
+  .wrap{max-width:640px;margin:0 auto} h1{color:#3b1d5e;font-size:22px}
+  .card{background:#fff;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 2px 8px rgba(36,20,51,.08)}
+  button{padding:10px 14px;border:none;border-radius:8px;font-weight:700;cursor:pointer;margin-right:8px}
+  .cap{background:#3b1d5e;color:#fff} .rel{background:#fff;color:#8b1e1e;border:2px solid #8b1e1e}
+  input{width:100%;padding:11px;border:1.5px solid #cfc4dd;border-radius:9px;font-size:16px;box-sizing:border-box}
+  .amt{font-size:20px;font-weight:800;color:#3b1d5e} .muted{color:#666;font-size:13px}
+</style></head><body><div class="wrap">
+<h1>Leeway Rides — Payments 💜💛</h1>
+<p class="muted">Customers pay <strong>in full</strong> when they book on the website.
+If we <strong>cannot cover a ride</strong>, tap <strong>Refund in full</strong> — the money goes back to the
+customer's card (their bank usually shows it within a few business days). Only refund a ride we are not providing.</p>
+<div class="card" id="keyCard">
+  <label style="font-weight:600">Dispatch key</label>
+  <input id="key" type="password" placeholder="Dispatch key">
+  <button class="cap" style="margin-top:10px" onclick="load()">Show payments</button>
+</div>
+<div id="list"></div>
+<script>
+function key(){ return document.getElementById('key').value.trim(); }
+async function load(){
+  const r = await fetch('/payments', {headers:{'X-Dispatch-Key': key()}});
+  const box = document.getElementById('list');
+  if(!r.ok){ box.innerHTML = '<div class="card">That key did not work — check it and try again.</div>'; return; }
+  const d = await r.json();
+  if(!d.payments.length){ box.innerHTML = '<div class="card">No payments in the last 30 days.</div>'; return; }
+  box.innerHTML = d.payments.map(function(p){
+    var head = '<div class="amt">$' + (p.amount_cents/100).toFixed(2) + (p.refunded_cents > 0 ? ' — REFUNDED' : ' PAID') + '</div>';
+    var btn = p.refunded_cents > 0 ? '' :
+      '<div style="margin-top:10px"><button class="rel" onclick="refund(\\'' + p.id + '\\')">Refund in full</button></div>';
+    return '<div class="card">' + head +
+    '<div>' + p.note + '</div>' +
+    '<div class="muted">Ref: ' + p.reference + ' · Card •••• ' + p.card_last4 + ' · Paid ' + p.created_at + '</div>' + btn + '</div>';
+  }).join('');
+}
+async function refund(id){
+  if(!confirm('Refund this payment IN FULL back to the customer? Only do this for a ride we are not providing.')) return;
+  const r = await fetch('/refund', {method:'POST', headers:{'Content-Type':'application/json','X-Dispatch-Key': key()}, body: JSON.stringify({payment_id: id})});
+  const d = await r.json();
+  alert(r.ok ? ('Refund sent — status: ' + d.status) : ('Something went wrong: ' + (d.error || r.status)));
+  load();
+}
+</script></div></body></html>`;
+
+
+// ===========================================================================
+// Added Dec 7, 2026 — merged into the LIVE Worker (see MERGE NOTE in header):
+//   POST /pay-link  — pre-filled Square payment link for a booking's EXACT
+//                     total, so the customer never types an amount.
+//   POST /bookings  — register a just-submitted booking in KV (HOLDS) so the
+//                     unpaid-nudge cron can watch it.
+//   scheduled()     — cron: ONE unpaid nudge ~15 minutes after a booking is
+//                     registered still unpaid (customer email if
+//                     EMAIL_API_KEY is set, otherwise a heads-up to dispatch
+//                     via Web3Forms so dispatch can follow up by phone/text).
+// Graceful degradation: without SQUARE_ACCESS_TOKEN + DISPATCH_KEY these
+// answer 503 { active:false } and the website keeps today's behavior
+// (generic Square pay link, typed amount) — the site cannot break.
+// ===========================================================================
+
 // Public Web3Forms form key — the same key already published in the site's
 // pages (fare-calculator.html). Used ONLY for the dispatch heads-up fallback
 // when no EMAIL_API_KEY is configured. It is a public form key, not a secret.
@@ -47,102 +159,53 @@ const WEB3FORMS_KEY = "a5f6de0a-7809-4119-b0e9-62eb6bcd4c28";
 const NUDGE_AFTER_MS = 15 * 60 * 1000; // nudge once a booking is 15 min old
 const BOOKING_TTL_SECONDS = 7 * 24 * 60 * 60; // forget bookings after 7 days
 
-function json(body, status = 200, origin = null) {
-  const headers = { "Content-Type": "application/json" };
-  if (origin && ALLOWED_ORIGINS.includes(origin)) {
-    headers["Access-Control-Allow-Origin"] = origin;
-    headers["Vary"] = "Origin";
+// ---- Customer: pre-filled pay link for the exact fare ----
+async function handlePayLink(request, env) {
+  if (!env.SQUARE_ACCESS_TOKEN || !env.DISPATCH_KEY) {
+    return json(request, { active: false }, 503);
   }
-  return new Response(JSON.stringify(body), { status, headers });
-}
-
-function configured(env) {
-  return Boolean(env.SQUARE_ACCESS_TOKEN && env.DISPATCH_KEY);
-}
-
-function authorized(request, env) {
-  const key = request.headers.get("X-Dispatch-Key") || "";
-  return key.length > 0 && key === env.DISPATCH_KEY;
-}
-
-async function square(env, path, options = {}) {
-  const res = await fetch(SQUARE_API + path, {
-    ...options,
-    headers: {
-      "Authorization": "Bearer " + env.SQUARE_ACCESS_TOKEN,
-      "Square-Version": SQUARE_VERSION,
-      "Content-Type": "application/json",
-      ...(options.headers || {}),
-    },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = (data.errors && data.errors[0] && data.errors[0].detail) || ("Square API " + res.status);
-    throw new Error(msg);
-  }
-  return data;
-}
-
-// Square payment links need a location id. Use the account's first ACTIVE
-// location so David never has to paste a location id anywhere.
-let cachedLocationId = null;
-async function locationId(env) {
-  if (cachedLocationId) return cachedLocationId;
-  const data = await square(env, "/locations");
-  const locs = data.locations || [];
-  const active = locs.find((l) => l.status === "ACTIVE") || locs[0];
-  if (!active) throw new Error("No Square location found on this account");
-  cachedLocationId = active.id;
-  return cachedLocationId;
-}
-
-// ---- POST /pay-link ---------------------------------------------------------
-// Body: { ref, name, amount_cents, pickup?, dropoff?, date?, time? }
-// Returns: { url, payment_link_id, order_id } — the pre-filled checkout URL.
-async function handlePayLink(request, env, origin) {
-  if (!configured(env)) return json({ active: false }, 503, origin);
-  if (!authorized(request, env)) return json({ error: "unauthorized" }, 401, origin);
-  const body = await request.json().catch(() => ({}));
+  if (!dispatchAuthorized(request, env)) return json(request, { error: "unauthorized" }, 401);
+  let body;
+  try { body = await request.json(); } catch { return json(request, { error: "bad request" }, 400); }
   const amount = Math.round(Number(body.amount_cents));
   const ref = String(body.ref || "").slice(0, 32);
   if (!ref || !Number.isFinite(amount) || amount < 100) {
-    return json({ error: "ref and a valid amount_cents are required" }, 400, origin);
+    return json(request, { error: "ref and a valid amount_cents are required" }, 400);
   }
-  const loc = await locationId(env);
   const descParts = ["Leeway Rides fare", ref];
   if (body.pickup && body.dropoff) descParts.push(body.pickup + " → " + body.dropoff);
   if (body.date) descParts.push(body.date + (body.time ? " at " + body.time : ""));
-  const data = await square(env, "/online-checkout/payment-links", {
-    method: "POST",
-    body: JSON.stringify({
-      idempotency_key: "paylink-" + ref,
-      description: descParts.join(" · ").slice(0, 500),
-      quick_pay: {
-        name: ("Leeway Rides fare — " + (body.name || "Rider") + " (" + ref + ")").slice(0, 255),
-        price_money: { amount, currency: "USD" },
-        location_id: loc,
-      },
-      checkout_options: { allow_tipping: false },
-      payment_note: "Booking request " + ref + " — request received; dispatch confirms the driver after payment.",
-    }),
+  const { status, data } = await square(env, "POST", "/v2/online-checkout/payment-links", {
+    idempotency_key: "paylink-" + ref,
+    description: descParts.join(" · ").slice(0, 500),
+    quick_pay: {
+      name: ("Leeway Rides fare — " + (body.name || "Rider") + " (" + ref + ")").slice(0, 255),
+      price_money: { amount, currency: "USD" },
+      location_id: env.SQUARE_LOCATION_ID,
+    },
+    checkout_options: { allow_tipping: false },
+    payment_note: "Booking request " + ref + " — request received; dispatch confirms the driver after payment.",
   });
   const link = data.payment_link || {};
-  if (!link.url) throw new Error("Square did not return a payment link URL");
-  return json({ url: link.url, payment_link_id: link.id, order_id: link.order_id }, 200, origin);
+  if (status !== 200 || !link.url) {
+    return json(request, { error: squareErr(data, "Square did not return a payment link") }, 502);
+  }
+  return json(request, { url: link.url, payment_link_id: link.id, order_id: link.order_id });
 }
 
-// ---- POST /bookings ---------------------------------------------------------
-// Body: { ref, name, email?, phone?, amount_cents, pay_url, order_id?,
-//         trip? } — stored in KV for the nudge cron.
-async function handleRegisterBooking(request, env, origin) {
-  if (!configured(env)) return json({ active: false }, 503, origin);
-  if (!authorized(request, env)) return json({ error: "unauthorized" }, 401, origin);
-  if (!env.HOLDS) return json({ active: false, reason: "KV not bound" }, 503, origin);
-  const body = await request.json().catch(() => ({}));
+// ---- Booking registration for the unpaid nudge ----
+async function handleRegisterBooking(request, env) {
+  if (!env.SQUARE_ACCESS_TOKEN || !env.DISPATCH_KEY) {
+    return json(request, { active: false }, 503);
+  }
+  if (!dispatchAuthorized(request, env)) return json(request, { error: "unauthorized" }, 401);
+  if (!env.HOLDS) return json(request, { active: false, reason: "KV not bound" }, 503);
+  let body;
+  try { body = await request.json(); } catch { return json(request, { error: "bad request" }, 400); }
   const ref = String(body.ref || "").slice(0, 32);
   const amount = Math.round(Number(body.amount_cents));
   if (!ref || !body.pay_url || !Number.isFinite(amount)) {
-    return json({ error: "ref, pay_url and amount_cents are required" }, 400, origin);
+    return json(request, { error: "ref, pay_url and amount_cents are required" }, 400);
   }
   const record = {
     ref,
@@ -158,49 +221,17 @@ async function handleRegisterBooking(request, env, origin) {
     nudge_channel: null,
   };
   await env.HOLDS.put("booking:" + ref, JSON.stringify(record), { expirationTtl: BOOKING_TTL_SECONDS });
-  return json({ ok: true }, 200, origin);
+  return json(request, { ok: true });
 }
 
-// ---- POST /payment-status (reference re-implementation, Nov 7, 2026) --------
-// Body: { name, amount_cents } → { matched, paid_cents } | 503 { active:false }
-async function handlePaymentStatus(request, env, origin) {
-  if (!env.SQUARE_ACCESS_TOKEN) return json({ active: false }, 503, origin);
-  const body = await request.json().catch(() => ({}));
-  const amount = Math.round(Number(body.amount_cents));
-  const name = String(body.name || "").trim().toLowerCase();
-  if (!name || !Number.isFinite(amount)) return json({ matched: false }, 200, origin);
-  // Look at the most recent payments for an exact-amount completed payment,
-  // then confirm the buyer name against the linked order's recipient.
-  const data = await square(env, "/payments?sort_order=DESC&limit=100");
-  const candidates = (data.payments || []).filter(
-    (p) => (p.status === "COMPLETED" || p.status === "APPROVED") &&
-           p.amount_money && p.amount_money.amount === amount
-  );
-  for (const p of candidates) {
-    let buyer = (p.buyer_email_address || "").toLowerCase();
-    if (!buyer && p.order_id) {
-      try {
-        const od = await square(env, "/orders/" + p.order_id);
-        const ful = od.order && od.order.fulfillments && od.order.fulfillments[0];
-        buyer = ((ful && ful.pickup_details && ful.pickup_details.recipient &&
-                  ful.pickup_details.recipient.display_name) || "").toLowerCase();
-      } catch (e) { /* fall through — amount-only match is not enough */ }
-    }
-    if (buyer && (buyer.includes(name) || name.includes(buyer))) {
-      return json({ matched: true, paid_cents: p.amount_money.amount }, 200, origin);
-    }
-  }
-  return json({ matched: false }, 200, origin);
-}
-
-// ---- Unpaid nudge (cron) ----------------------------------------------------
+// ---- Unpaid nudge (cron) ----
 async function orderPaid(env, orderId) {
   if (!orderId) return false;
-  const data = await square(env, "/orders/" + orderId);
+  const { status, data } = await square(env, "GET", "/v2/orders/" + orderId);
+  if (status !== 200) return false;
   const order = data.order || {};
   if (order.state === "COMPLETED") return true;
-  const tenders = order.tenders || [];
-  return tenders.length > 0;
+  return (order.tenders || []).length > 0;
 }
 
 async function sendCustomerEmail(env, booking) {
@@ -289,34 +320,157 @@ async function runNudgeCron(env) {
   } while (cursor);
 }
 
-// ---- Router -------------------------------------------------------------------
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
     const url = new URL(request.url);
-    const origin = request.headers.get("Origin");
+
     if (request.method === "OPTIONS") {
-      const headers = {};
-      if (origin && ALLOWED_ORIGINS.includes(origin)) {
-        headers["Access-Control-Allow-Origin"] = origin;
-        headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
-        headers["Access-Control-Allow-Headers"] = "Content-Type, X-Dispatch-Key";
-        headers["Vary"] = "Origin";
+      return new Response(null, { headers: corsHeaders(request) });
+    }
+
+    if (url.pathname === "/health") {
+      return json(request, { ok: true, service: "leeway-payments" });
+    }
+
+    if (url.pathname === "/dispatch" && request.method === "GET") {
+      return new Response(DISPATCH_PAGE, {
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
+
+    // ---- Customer: pay in full at booking ----
+    if (url.pathname === "/charge" && request.method === "POST") {
+      let body;
+      try { body = await request.json(); } catch { return json(request, { error: "bad request" }, 400); }
+      const amount = Number(body.amount_cents);
+      if (!body.source_id || !Number.isInteger(amount) || amount < 100 || amount > 100000) {
+        return json(request, { error: "invalid amount or card token" }, 400);
       }
-      return new Response(null, { status: 204, headers });
+      const ref = String(body.booking_ref || "").slice(0, 40);
+      const note = String(body.note || "Leeway Rides booking").slice(0, 200);
+      const { status, data } = await square(env, "POST", "/v2/payments", {
+        source_id: body.source_id,
+        idempotency_key: crypto.randomUUID(),
+        amount_money: { amount, currency: "USD" },
+        autocomplete: true,
+        location_id: env.SQUARE_LOCATION_ID,
+        reference_id: ref,
+        note,
+      });
+      if (status !== 200 || !data.payment) {
+        return json(request, { error: squareErr(data, "card was not accepted") }, 402);
+      }
+      const p = data.payment;
+      if (p.status !== "COMPLETED") {
+        return json(request, { error: "payment did not complete (status: " + p.status + ")" }, 402);
+      }
+      return json(request, {
+        payment_id: p.id,
+        status: p.status, // COMPLETED = paid in full
+        amount_cents: p.amount_money.amount,
+        card_last4: p.card_details && p.card_details.card ? p.card_details.card.last_4 : "",
+        receipt_url: p.receipt_url || "",
+      });
     }
-    if (request.method !== "POST") return json({ error: "not found" }, 404, origin);
-    // Browsers always send Origin on cross-origin POSTs; refuse other sites.
-    if (origin && !ALLOWED_ORIGINS.includes(origin)) {
-      return json({ error: "forbidden origin" }, 403, origin);
+
+    // ---- Dispatch: list recent payments ----
+    if (url.pathname === "/payments" && request.method === "GET") {
+      if (!dispatchAuthorized(request, env)) return json(request, { error: "unauthorized" }, 401);
+      const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+      const { status, data } = await square(env, "GET",
+        "/v2/payments?sort_order=DESC&limit=100&begin_time=" + encodeURIComponent(since));
+      if (status !== 200) return json(request, { error: "square read failed" }, 502);
+      const payments = (data.payments || [])
+        .filter((p) => p.status === "COMPLETED")
+        .map((p) => ({
+          id: p.id,
+          amount_cents: p.amount_money.amount,
+          refunded_cents: p.refunded_money ? p.refunded_money.amount : 0,
+          reference: p.reference_id || "",
+          note: p.note || "",
+          card_last4: p.card_details && p.card_details.card ? p.card_details.card.last_4 : "",
+          created_at: p.created_at,
+        }));
+      return json(request, { payments });
     }
-    try {
-      if (url.pathname === "/pay-link") return await handlePayLink(request, env, origin);
-      if (url.pathname === "/bookings") return await handleRegisterBooking(request, env, origin);
-      if (url.pathname === "/payment-status") return await handlePaymentStatus(request, env, origin);
-      return json({ error: "not found" }, 404, origin);
-    } catch (e) {
-      return json({ error: e.message || "internal error" }, 502, origin);
+
+    // ---- Customer: check whether my fare payment landed ----
+    if (url.pathname === "/payment-status" && request.method === "POST") {
+      if (!env.SQUARE_ACCESS_TOKEN) {
+        return json(request, { active: false, error: "status check is not switched on yet" }, 503);
+      }
+      let body;
+      try { body = await request.json(); } catch { return json(request, { error: "bad request" }, 400); }
+      const amount = Number(body.amount_cents);
+      const rawName = String(body.name || "").trim().toLowerCase();
+      const tokens = rawName.split(/[^a-z]+/).filter((t) => t.length >= 3);
+      if (!Number.isInteger(amount) || amount < 100 || amount > 100000 || tokens.length === 0) {
+        return json(request, { error: "name and fare total required" }, 400);
+      }
+      const surname = tokens[tokens.length - 1];
+      const since = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
+      const { status, data } = await square(env, "POST", "/v2/orders/search", {
+        location_ids: [env.SQUARE_LOCATION_ID],
+        query: {
+          filter: { date_time_filter: { created_at: { start_at: since } } },
+          sort: { sort_field: "CREATED_AT", sort_order: "DESC" },
+        },
+        limit: 50,
+      });
+      if (status !== 200) return json(request, { error: "square read failed" }, 502);
+      const cap = Math.ceil(amount * 1.3); // fare + up to a 30% tip window
+      const hit = (data.orders || []).find((o) => {
+        if (o.state === "CANCELED") return false;
+        const total = o.total_money && o.total_money.amount;
+        if (!Number.isInteger(total) || total < amount || total > cap) return false;
+        return JSON.stringify(o).toLowerCase().includes(surname);
+      });
+      if (!hit) return json(request, { active: true, matched: false });
+      return json(request, {
+        active: true,
+        matched: true,
+        paid_cents: hit.total_money.amount,
+        paid_at: hit.created_at,
+      });
     }
+
+    // ---- Dispatch: refund a payment in full ----
+    if (url.pathname === "/refund" && request.method === "POST") {
+      if (!dispatchAuthorized(request, env)) return json(request, { error: "unauthorized" }, 401);
+      let body;
+      try { body = await request.json(); } catch { return json(request, { error: "bad request" }, 400); }
+      if (!body.payment_id) return json(request, { error: "payment_id required" }, 400);
+      const got = await square(env, "GET", "/v2/payments/" + body.payment_id);
+      if (got.status !== 200 || !got.data.payment) {
+        return json(request, { error: squareErr(got.data, "payment not found") }, 502);
+      }
+      const p = got.data.payment;
+      const already = p.refunded_money ? p.refunded_money.amount : 0;
+      const remaining = p.amount_money.amount - already;
+      if (remaining <= 0) return json(request, { error: "this payment was already fully refunded" }, 400);
+      const { status, data } = await square(env, "POST", "/v2/refunds", {
+        idempotency_key: crypto.randomUUID(),
+        payment_id: p.id,
+        amount_money: { amount: remaining, currency: p.amount_money.currency || "USD" },
+        reason: "Ride could not be covered — refunded in full by Leeway Rides dispatch",
+      });
+      if (status !== 200 || !data.refund) {
+        return json(request, { error: squareErr(data, "refund failed") }, 502);
+      }
+      return json(request, { refund_id: data.refund.id, status: data.refund.status, amount_cents: remaining });
+    }
+
+    // ---- Customer: pre-filled pay link for the exact fare (Dec 7, 2026) ----
+    if (url.pathname === "/pay-link" && request.method === "POST") {
+      return handlePayLink(request, env);
+    }
+
+    // ---- Booking registration for the unpaid nudge (Dec 7, 2026) ----
+    if (url.pathname === "/bookings" && request.method === "POST") {
+      return handleRegisterBooking(request, env);
+    }
+
+    return json(request, { error: "not found" }, 404);
   },
 
   async scheduled(event, env, ctx) {

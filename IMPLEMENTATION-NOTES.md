@@ -124,3 +124,67 @@ heads-up. The site cannot break from this change being deployed early.
   tip screen; leave it unpaid and confirm the nudge arrives ~15 minutes
   later (customer email if step 4 done, else a dispatch Web3Forms email).
   Then pay a test fare and confirm "Check my ride status" still works.
+
+---
+
+## Addendum — Dec 7, 2026 (Slick): merged Worker built + KV created
+
+David authorized ("Do whatever you feel necessary"). Done without his hands:
+
+1. **The Worker merge the notes warned about is DONE.** The live Worker was
+   downloaded from Cloudflare and compared line by line. The warning was
+   justified: the live `/payment-status` (Square **Orders** search — surname
+   + fare-to-+30% window over 48h) genuinely differs from this branch's
+   reference re-implementation (Square **Payments** exact-amount + buyer
+   name), and the live Worker also carries `/charge`, `/payments`,
+   `/refund`, `/dispatch` and `/health`, which the branch file would have
+   wiped out. `worker/leeway-holds.js` on this branch is now the **merged
+   file**: live code byte-for-byte (diff = 0 changed lines) plus `/pay-link`,
+   `/bookings` and the `scheduled` nudge cron, adapted to the live helpers
+   and using the existing `SQUARE_LOCATION_ID` binding. Verified with a
+   local harness (Square/Web3Forms mocked): **10/10** — live routes intact,
+   payment-status still matches the live way, pay-link 401 without key /
+   pre-filled URL with tipping off with key, booking registers in KV, cron
+   sends exactly one dispatch heads-up at 16 min unpaid and never repeats,
+   and without secrets everything new answers 503 `{active:false}`.
+2. **KV namespace created** via the Cloudflare API: `leeway-holds-bookings`,
+   id `5a3fb3b9465f48c595a230e52de003c4` (now filled into `wrangler.toml`).
+   It is created but **not yet bound** to the Worker — binding happens in
+   David's deploy steps below (dashboard keeps it to one settings screen).
+3. Live Worker state confirmed Dec 7: only binding is the plain
+   `SQUARE_LOCATION_ID`; **no secrets exist yet** (so `/payment-status`
+   currently answers 503 inactive and `/payments` + `/refund` are locked);
+   no cron schedules yet.
+4. This branch still merges into `main` with **zero conflicts** (checked
+   again after the Dec 7 PWA merge).
+
+### David's remaining steps (updated, shortest path — dashboard only)
+
+1. **Two secrets** — Cloudflare → Workers & Pages → `leeway-holds` →
+   Settings → Variables and Secrets → Add (type: Secret):
+   - `SQUARE_ACCESS_TOKEN` — Square Dashboard → Developer console → the
+     LTS Connect app → **Production** Access Token. (Same paste also
+     switches on the "Check my ride status" button.)
+   - `DISPATCH_KEY` — a long password you make up on the spot.
+2. **Same key in the site** — in `fare-calculator.html` on this branch,
+   replace `__SET_DISPATCH_KEY__` with that same string (GitHub web editor,
+   one line). This key is visible in the page source by design (a speed
+   bump, not a vault secret), so you can also just tell Slick the key and
+   Slick puts it in.
+3. **Worker code** — Cloudflare → `leeway-holds` → Edit code → select all →
+   paste the whole of `worker/leeway-holds.js` from this branch → Deploy.
+   (Dashboard deploy preserves the existing `SQUARE_LOCATION_ID` variable
+   and the secrets from step 1 — do NOT deploy via the API helper, which
+   would need the bindings re-listed.)
+4. **Two settings** on the same Worker — Settings → Bindings → Add → KV
+   namespace: variable name `HOLDS`, namespace `leeway-holds-bookings`.
+   Settings → Triggers → Cron Triggers → Add: `* * * * *`.
+5. **Publish nod** — say "go" and Slick merges this branch to `main`
+   (the site change). Any order is safe: until the secrets exist the new
+   endpoints answer 503 and the site behaves exactly as today.
+6. **Optional** — Resend key (`EMAIL_API_KEY`) for nudges emailed straight
+   to the customer; skipped = nudges land with dispatch instead.
+
+After that, the end-to-end test from "How to test" below applies
+(test booking → pre-filled Square amount, no tip screen → leave unpaid →
+nudge ~15 min later).

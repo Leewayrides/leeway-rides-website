@@ -122,6 +122,14 @@ document.addEventListener('click', function(e){
       "priceRange": "$$"
     }
     </script>
+    <!-- PWA: installable app (manifest, icons, theme) -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#f3ad21">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Leeway Rides">
 </head>
 <body>
 <div class="wrap">
@@ -916,6 +924,13 @@ document.addEventListener('click', function(e){
   if(!SR) statusEl.textContent=T[lang].noVoiceBrowser;
   leeSay(T[lang].welcome);
 })();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('/sw.js').catch(function () {});
+  });
+}
 </script>
 </body>
 </html>

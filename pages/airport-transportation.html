@@ -85,6 +85,14 @@ document.addEventListener('click', function(e){
   if(method && window.gtag){ gtag('event', 'contact_click', {method: method, page_path: location.pathname}); }
 });
 </script>
+    <!-- PWA: installable app (manifest, icons, theme) -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#f3ad21">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Leeway Rides">
 </head>
 <body>
     <div class="top-bar">
@@ -177,5 +185,12 @@ document.addEventListener('click', function(e){
     <div class="mobile-action-bar"><a href="../fare-calculator.html" class="gold" style="flex:1.7;"><i class="fa-solid fa-calendar-check"></i> Book Online</a><a href="tel:+19804707973"><i class="fa-solid fa-phone"></i> Call</a><a href="sms:+19804707973"><i class="fa-solid fa-comment"></i> Text</a></div>
 
     
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('/sw.js').catch(function () {});
+  });
+}
+</script>
 </body>
 </html>

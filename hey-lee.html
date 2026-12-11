@@ -180,6 +180,7 @@ document.addEventListener('click', function(e){
       <div class="field"><label id="L_phone"></label><input id="f_phone"></div>
       <div class="field"><label id="L_stops"></label><input id="f_stops"></div>
       <div class="field"><label id="L_fare"></label><input id="f_fare" readonly></div>
+      <input id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;top:-9999px;height:1px;width:1px;opacity:0">
       <div class="actions">
         <button class="btn" id="confirmSend"></button>
         <button class="btn secondary" id="startOver"></button>
@@ -547,7 +548,7 @@ document.addEventListener('click', function(e){
     return a*2+b;
   }
 
-  var mode='menu', answers={}, stepIdx=-1, cbAnswers={}, cbIdx=-1, started=false, pendingText=null, prevMode='menu', reprocessing=false, awaitingDate=null, dateCandidate=null;
+  var mode='menu', ltsRef=null, answers={}, stepIdx=-1, cbAnswers={}, cbIdx=-1, started=false, pendingText=null, prevMode='menu', reprocessing=false, awaitingDate=null, dateCandidate=null;
   var addrValidated=false, validatedPts=null, validatedFor=null, awaitingCity=false, cityFix=null;
 
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition, recog=null, listening=false, voiceError=null, stoppingVoice=false;
@@ -768,7 +769,7 @@ document.addEventListener('click', function(e){
     var s=T[lang].steps[stepIdx]; leeSay(s.q); setChips(s.chips);
   }
   function startBooking(prefillService){
-    mode='booking'; answers={}; stepIdx=0;
+    mode='booking'; answers={}; ltsRef=null; stepIdx=0;
     addrValidated=false; validatedPts=null; validatedFor=null; awaitingCity=false; cityFix=null;
     summaryEl.style.display='none'; $('sentMsg').style.display='none'; summaryEl.dataset.kind='booking';
     if(prefillService){ answers.service=prefillService; stepIdx=1; leeSay(T[lang].bookPrefill); setChips([]); }
@@ -956,10 +957,22 @@ document.addEventListener('click', function(e){
     var sb=$('confirmSend'); sb.disabled=false; sb.textContent=T[lang].sendBtn;
     summaryEl.querySelectorAll('input,textarea,select').forEach(function(el){ el.disabled=false; });
     var sm=$('sentMsg'); sm.style.display='none'; sm.innerHTML='';
-    summaryEl.style.display='none'; mode='menu'; answers={}; cbAnswers={}; fareQuote=null; stepIdx=-1; cbIdx=-1; awaitingDate=null; dateCandidate=null;
+    summaryEl.style.display='none'; mode='menu'; answers={}; ltsRef=null; cbAnswers={}; fareQuote=null; stepIdx=-1; cbIdx=-1; awaitingDate=null; dateCandidate=null;
     leeSay(T[lang].startOverSay+' '+T[lang].greeting); menuChips();
   };
 
+
+  // ===== WEBSITE BOOKING -> LTS CONNECT (Dec 11, 2026 — David approved) =====
+  // Second channel only: the Web3Forms email payload is unchanged (the
+  // LTS reference is NOT added to it). Callbacks and demo mode never
+  // touch LTS. Neither channel blocks the other. No localStorage PII.
+  function ltsBookingSend(payload){
+    var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+    var timer=ctl?setTimeout(function(){ctl.abort();},10000):null;
+    return fetch('https://app.ltsfamily.com/api/public/website-booking/leeway-rides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:ctl?ctl.signal:undefined})
+      .then(function(res){ if(timer)clearTimeout(timer); if(!res.ok) throw new Error('lts '+res.status); return res.json(); })
+      .catch(function(e){ if(timer)clearTimeout(timer); throw e; });
+  }
   $('confirmSend').onclick=function(){
     var kind=summaryEl.dataset.kind||'booking';
     var langTag=(lang==='es')?' (Spanish)':'';
@@ -977,10 +990,38 @@ document.addEventListener('click', function(e){
       'Stops':$('f_stops').value, 'Estimated Fare (Hey Lee)':$('f_fare').value
     };
     var btn=this; btn.disabled=true; btn.textContent=T[lang].sending;
-    fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data)})
-    .then(function(r){ return r.json(); })
-    .then(function(j){
-      if(!j.success) throw new Error('send failed');
+    var emailSend=(function(){
+      var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+      var timer=ctl?setTimeout(function(){ctl.abort();},15000):null;
+      return fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data),signal:ctl?ctl.signal:undefined})
+        .then(function(r){ return r.json(); })
+        .then(function(j){ if(timer)clearTimeout(timer); if(!j.success) throw new Error('send failed'); return j; })
+        .catch(function(e){ if(timer)clearTimeout(timer); throw e; });
+    })();
+    var sends=[emailSend];
+    if(kind!=='callback' && !demoMode.checked){
+      if(!ltsRef) ltsRef='LR-'+Math.random().toString(36).slice(2,8).toUpperCase();
+      // The estimate only rides along if the priced fields were not
+      // edited on the summary screen; otherwise dispatch quotes it.
+      var priced=fareQuote && fareQuote.total && $('f_pickup').value===(answers.pickup||'') && $('f_destination').value===(answers.destination||'') && $('f_roundtrip').value===(answers.roundtrip||'') && $('f_stops').value===(answers.stops||'');
+      sends.push(ltsBookingSend({
+        source:'hey_lee', kind:'booking', clientRef:ltsRef,
+        website:($('website')||{}).value||'',
+        name:$('f_name').value, phone:$('f_phone').value,
+        tripType:$('f_service').value, pickup:$('f_pickup').value, destination:$('f_destination').value,
+        stopsText:$('f_stops').value, date:$('f_dateconfirmed').value, dateAsSaid:$('f_date').value,
+        time:$('f_time').value, roundTrip:$('f_roundtrip').value, recurring:$('f_recurring').value,
+        passengers:$('f_passengers').value, language:(lang==='es')?'Español':'English',
+        fareText:$('f_fare').value,
+        fareTotalCents:priced?Math.round(fareQuote.total*100):0,
+        extrasCents:priced?Math.round(RATES.extraStopFee*(fareQuote.stops||0)*100):0,
+        promo:priced?!!fareQuote.promo:false,
+        miles:priced?fareQuote.miles:null, minutes:priced?fareQuote.minutes:null
+      }));
+    }
+    Promise.allSettled(sends)
+    .then(function(settled){
+      if(!settled.some(function(x){ return x.status==='fulfilled'; })) throw new Error('send failed');
       btn.textContent=T[lang].sentBtn;
       summaryEl.querySelectorAll('input,textarea,select').forEach(function(el){ el.disabled=true; });
       var m=$('sentMsg'); m.style.display='block';

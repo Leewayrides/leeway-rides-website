@@ -209,6 +209,7 @@ document.addEventListener('click', function(e){
     reservations. Dispatch verifies a driver is available for your date and time, and contacts you
     to confirm your ride.</p>
     <div class="error" id="errorBox3"></div>
+    <input id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;top:-9999px;height:1px;width:1px;opacity:0">
     <button id="sendBtn" onclick="sendBooking()">Send my booking request →</button>
     <button class="ghost" onclick="goStep(2)">← Back to details</button>
   </div>
@@ -668,11 +669,28 @@ function reviewBooking(){
   goStep(3);
 }
 
+// ===== WEBSITE BOOKING -> LTS CONNECT (Dec 11, 2026 — David approved) =====
+// The Web3Forms email above/below is byte-for-byte the same payload as
+// before; this second channel puts the request straight onto the LTS
+// Connect dispatch board (or its review queue). Neither channel can
+// block the other; the rider succeeds if either lands. No PII is stored
+// in localStorage. Inline (not a shared .js) so the service worker's
+// network-first HTML always carries the current code.
+function ltsBookingSend(payload){
+  const ctl=(typeof AbortController!=="undefined")?new AbortController():null;
+  const timer=ctl?setTimeout(()=>ctl.abort(),10000):null;
+  return fetch("https://app.ltsfamily.com/api/public/website-booking/leeway-rides",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:ctl?ctl.signal:undefined})
+    .then(res=>{ if(timer)clearTimeout(timer); if(!res.ok) throw new Error("lts "+res.status); return res.json(); })
+    .catch(e=>{ if(timer)clearTimeout(timer); throw e; });
+}
+
 async function sendBooking(){
   const btn=document.getElementById("sendBtn");
   document.getElementById("errorBox3").classList.remove("show");
-  const ref="LR-" + Math.random().toString(36).slice(2,8).toUpperCase();
-  TRIP.ref=ref;
+  // Reference minted ONCE per TRIP, not per click: a retry after a
+  // network failure carries the same ref, so LTS Connect dedupes it.
+  if(!TRIP.ref) TRIP.ref="LR-" + Math.random().toString(36).slice(2,8).toUpperCase();
+  const ref=TRIP.ref;
   const fd=new FormData();
   fd.append("access_key", WEB3FORMS_KEY);
   fd.append("subject", "New Booking Request (Fare Calculator) — " + ref);
@@ -704,9 +722,30 @@ async function sendBooking(){
   fd.append("Notes", TRIP.notes || "None");
   btn.disabled=true; btn.textContent="Sending…";
   try{
-    const res=await fetch("https://api.web3forms.com/submit", { method:"POST", body: fd });
-    const json=await res.json();
-    if(res.status!==200 || !json.success) throw new Error("submit failed");
+    const emailSend=(async()=>{
+      const ctl=(typeof AbortController!=="undefined")?new AbortController():null;
+      const timer=ctl?setTimeout(()=>ctl.abort(),15000):null;
+      try{
+        const res=await fetch("https://api.web3forms.com/submit", { method:"POST", body: fd, signal: ctl?ctl.signal:undefined });
+        const json=await res.json();
+        if(res.status!==200 || !json.success) throw new Error("submit failed");
+      } finally { if(timer) clearTimeout(timer); }
+    })();
+    const ltsSend=ltsBookingSend({
+      source:"fare_calculator", kind:"booking", clientRef:ref,
+      website:(document.getElementById("website")||{}).value||"",
+      name:TRIP.name, phone:TRIP.phone, email:TRIP.email||"",
+      tripType:TRIP.airport?"Airport":"Basic ride", airport:!!TRIP.airport,
+      pickup:TRIP.pickup, destination:TRIP.dropoff, stops:TRIP.stopsList||[],
+      date:TRIP.date, time:TRIP.time, returnTime:TRIP.returnTime||"",
+      roundTrip:TRIP.legs===2, passengers:String(TRIP.passengers),
+      notes:TRIP.notes||"", heard:TRIP.heard||"", flags:TRIP.flags||[],
+      fareTotalCents:Math.round(TRIP.total*100),
+      extrasCents:Math.round(((TRIP.stopsFee||0)+(TRIP.bagsFee||0)+(TRIP.overFee||0)+(TRIP.earlyFee||0))*100),
+      promo:!!TRIP.promo, miles:TRIP.miles, minutes:TRIP.minutes
+    });
+    const settled=await Promise.allSettled([emailSend,ltsSend]);
+    if(!settled.some(x=>x.status==="fulfilled")) throw new Error("submit failed");
     if(window.gtag){ gtag('event', 'quote_submission', {page_path: location.pathname, source: 'fare_calculator'}); }
     const cb=document.getElementById("confirmBox");
     const firstName=(TRIP.name||"").trim().split(/\s+/)[0] || "there";

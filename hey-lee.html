@@ -620,36 +620,77 @@ document.addEventListener('click', function(e){
   // A single very long sentence is broken at commas so no one
   // utterance runs excessively long.
   function splitSentences(text){
-    var parts=String(text||'').match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g)||[];
+    // Boundary is . ! or ? followed by space/end, so decimals and
+    // domains ($2.25, leewayrides.com) stay intact. Nothing dropped.
+    var t=String(text||'').replace(/\s+/g,' ').trim();
+    if(!t) return [];
+    var parts=[], start=0;
+    for(var i=0;i<t.length;i++){
+      var c=t[i];
+      if((c==='.'||c==='!'||c==='?')&&(i===t.length-1||t[i+1]===' '||t[i+1]==='"'||t[i+1]===')')){
+        var e=i+1; while(e<t.length&&(t[e]==='"'||t[e]===')')) e++;
+        if(e===t.length||t[e]===' '){ parts.push(t.slice(start,e).trim()); start=e; i=e-1; }
+      }
+    }
+    if(start<t.length) parts.push(t.slice(start).trim());
     var out=[];
-    for(var i=0;i<parts.length;i++){
-      var s=parts[i].replace(/^\s+|\s+$/g,'');
-      if(!s) continue;
-      while(s.length>200){
-        var cut=s.lastIndexOf(', ',200);
-        if(cut<80) cut=s.lastIndexOf(' ',200);
-        if(cut<80) break;
-        out.push(s.slice(0,cut+1)); s=s.slice(cut+1).replace(/^\s+/,'');
+    for(var k=0;k<parts.length;k++){
+      var s=parts[k];
+      while(s.length>180){
+        var cut=-1;
+        ['; ',', ',': '].forEach(function(sep){ var at=s.lastIndexOf(sep,180); if(at>cut) cut=at; });
+        if(cut<60) cut=s.lastIndexOf(' ',180);
+        if(cut<60) break;
+        out.push(s.slice(0,cut+1).trim()); s=s.slice(cut+1).trim();
       }
       if(s) out.push(s);
     }
-    return out.length?out:[String(text||'')];
+    return out.filter(Boolean);
+  }
+  // FULL-answer speech queue (Dec 10, 2026, David: "I want her
+  // talking all this stuff out"). The old speak() called
+  // speechSynthesis.cancel() first, so leeSay(answer) followed by
+  // leeSay(follow-up) cancelled the answer before it was heard.
+  // Now lines queue and play one short utterance at a time; only a
+  // new user turn, the mic, or turning voice off stops her.
+  var speechQueue=[], speechBusy=false, speechGen=0;
+  function stopSpeech(){
+    speechGen++; speechQueue=[]; speechBusy=false;
+    try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){}
+  }
+  function pumpSpeech(){
+    if(speechBusy || !speechQueue.length) return;
+    var gen=speechGen, item=speechQueue.shift();
+    speechBusy=true;
+    var settled=false, watchdog=null;
+    function advance(stop){
+      if(settled) return; settled=true;
+      if(watchdog) clearTimeout(watchdog);
+      if(gen!==speechGen) return;
+      speechBusy=false;
+      if(stop){ speechQueue=[]; return; }
+      pumpSpeech();
+    }
+    try{
+      var u=new SpeechSynthesisUtterance(item.text);
+      u.rate=0.95; u.pitch=1.0; u.lang=item.lang;
+      if(item.voice) u.voice=item.voice;
+      u.onend=function(){ advance(false); };
+      u.onerror=function(ev){ var err=ev&&ev.error; advance(err==='canceled'||err==='cancelled'||err==='interrupted'); };
+      watchdog=setTimeout(function(){ advance(false); }, Math.max(6000, item.text.length*115+4000));
+      window.speechSynthesis.speak(u);
+    }catch(e){ advance(false); }
   }
   function speak(text){
     if(!voiceOut.checked || !('speechSynthesis' in window)) return;
     try{
-      window.speechSynthesis.cancel();
       if(!bestVoiceEn && !bestVoiceEs) refreshVoices();
       var isEs=(lang==='es');
       var voice=isEs?bestVoiceEs:bestVoiceEn;
-      var chunks=splitSentences(text);
-      for(var i=0;i<chunks.length;i++){
-        var u=new SpeechSynthesisUtterance(chunks[i]);
-        u.rate=0.95; u.pitch=1.0;
-        u.lang=isEs?'es-US':'en-US';
-        if(voice) u.voice=voice;
-        window.speechSynthesis.speak(u);
-      }
+      splitSentences(text).forEach(function(chunk){
+        speechQueue.push({text:chunk, lang:isEs?'es-US':'en-US', voice:voice});
+      });
+      pumpSpeech();
     }catch(e){}
   }
   if('speechSynthesis' in window){
@@ -774,7 +815,7 @@ document.addEventListener('click', function(e){
 
   function handleUser(text){
     if(!text) return;
-    if(!reprocessing) addMsg(text,'me');
+    if(!reprocessing){ stopSpeech(); addMsg(text,'me'); } // a new turn interrupts her; her own lines never do
     if(mode==='langconfirm'){
       var wantEs=/español|espanol|spanish/i.test(text);
       mode=prevMode; var pt=pendingText; pendingText=null;
@@ -901,7 +942,7 @@ document.addEventListener('click', function(e){
     // the user gesture Android Chrome needs for microphone permission.
     if(!started){ started=true; addMsg(T[lang].greeting,'lee'); menuChips(); }
     voiceError=null; stoppingVoice=false;
-    try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); recog.start(); listening=true; micBtn.classList.add('listening'); statusEl.textContent=T[lang].listening; }
+    try{ stopSpeech(); recog.start(); listening=true; micBtn.classList.add('listening'); statusEl.textContent=T[lang].listening; }
     catch(e){ listening=false; micBtn.classList.remove('listening'); statusEl.textContent=T[lang].errVoiceRetry; }
   };
   $('sendText').onclick=function(){
@@ -950,6 +991,7 @@ document.addEventListener('click', function(e){
     .catch(function(){ var m=$('sentMsg'); m.style.display='block'; m.innerHTML=T[lang].sentFail; btn.disabled=false; btn.textContent=T[lang].sendBtn; });
   };
 
+  if(voiceOut) voiceOut.addEventListener('change', function(){ if(!voiceOut.checked) stopSpeech(); });
   applyLang(lang, false);
   if(!SR) statusEl.textContent=T[lang].noVoiceBrowser;
   // Text only on load: browsers block speech before a user tap, and a

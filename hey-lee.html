@@ -215,6 +215,7 @@ document.addEventListener('click', function(e){
     errBlocked:"Microphone is blocked — no problem, just type below.",
     errNoSpeech:"I didn't catch that — tap the mic and try again, or type it.",
     errNoVoice:"Voice input isn't supported in this browser — please type below.",
+    errVoiceRetry:"Voice didn't start that time — tap the microphone again, or type below.",
     noVoiceBrowser:"This browser doesn't support voice input — the typed chat below works great.",
     inputPh:"Type your answer here…", send:"Send",
     callBtn:"📞 Talk to human dispatch — 980-470-7973",
@@ -277,6 +278,7 @@ document.addEventListener('click', function(e){
     errBlocked:"El micrófono está bloqueado — no hay problema, escriba abajo.",
     errNoSpeech:"No le escuché — toque el micrófono e inténtelo de nuevo, o escríbalo.",
     errNoVoice:"Este navegador no admite entrada de voz — escriba abajo, por favor.",
+    errVoiceRetry:"La voz no se inició esa vez — toque el micrófono de nuevo, o escriba abajo.",
     noVoiceBrowser:"Este navegador no admite entrada de voz — el chat escrito de abajo funciona muy bien.",
     inputPh:"Escriba su respuesta aquí…", send:"Enviar",
     callBtn:"📞 Hablar con despacho humano — 980-470-7973",
@@ -547,7 +549,7 @@ document.addEventListener('click', function(e){
   var mode='menu', answers={}, stepIdx=-1, cbAnswers={}, cbIdx=-1, started=false, pendingText=null, prevMode='menu', reprocessing=false, awaitingDate=null, dateCandidate=null;
   var addrValidated=false, validatedPts=null, validatedFor=null, awaitingCity=false, cityFix=null;
 
-  var SR=window.SpeechRecognition||window.webkitSpeechRecognition, recog=null, listening=false;
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition, recog=null, listening=false, voiceError=null, stoppingVoice=false;
   if(SR){
     recog=new SR(); recog.lang=(lang==='es')?'es-US':'en-US'; recog.interimResults=true; recog.continuous=false;
     recog.onresult=function(e){
@@ -556,14 +558,26 @@ document.addEventListener('click', function(e){
       if(interim) statusEl.textContent=T[lang].hearing+'“'+interim+'”';
       if(final) handleUser(final.trim());
     };
-    recog.onend=function(){ listening=false; micBtn.classList.remove('listening'); if(mode!=='done') statusEl.textContent=T[lang].statusDefault; };
+    recog.onend=function(){
+      listening=false; micBtn.classList.remove('listening');
+      // Chrome fires onerror and then onend: keep the real error on screen
+      // instead of wiping it back to the default (which looked like the
+      // microphone button had simply done nothing).
+      if(stoppingVoice){ stoppingVoice=false; voiceError=null; }
+      if(voiceError) statusEl.textContent=voiceError;
+      else if(mode!=='done') statusEl.textContent=T[lang].statusDefault;
+    };
     recog.onerror=function(e){
       listening=false; micBtn.classList.remove('listening');
-      if(e.error==='not-allowed'||e.error==='service-not-allowed') statusEl.textContent=T[lang].errBlocked;
-      else if(e.error==='no-speech') statusEl.textContent=T[lang].errNoSpeech;
-      else statusEl.textContent=T[lang].errNoVoice;
+      if(e.error==='not-allowed'||e.error==='service-not-allowed') voiceError=T[lang].errBlocked;
+      else if(e.error==='no-speech') voiceError=T[lang].errNoSpeech;
+      else voiceError=T[lang].errVoiceRetry;
+      statusEl.textContent=voiceError;
     };
-  } else { micBtn.disabled=true; }
+  }
+  // No SpeechRecognition (e.g. an in-app WebView): leave the button
+  // tappable so it can explain itself and open the typed chat, rather
+  // than sitting greyed-out and looking broken.
 
   // ===== NATURAL VOICE SELECTION (Dec 6, 2026 — David's fix) =====
   // The old picker took the FIRST en-US voice on the device, which is
@@ -875,11 +889,20 @@ document.addEventListener('click', function(e){
   }
 
   micBtn.onclick=function(){
-    if(!started){ started=true; leeSay(T[lang].greeting); menuChips(); statusEl.textContent=T[lang].statusDefault; return; }
-    if(!recog){ statusEl.textContent=T[lang].errNoVoice; return; }
-    if(listening){ try{recog.stop();}catch(e){} return; }
+    if(!recog){
+      if(!started){ started=true; addMsg(T[lang].greeting,'lee'); menuChips(); }
+      statusEl.textContent=T[lang].noVoiceBrowser; return;
+    }
+    if(listening){ stoppingVoice=true; try{recog.stop();}catch(e){ stoppingVoice=false; } return; }
+    // First tap must start listening in this same tap. The old code only
+    // spoke the greeting and returned, so the microphone appeared dead
+    // until a second tap. Show the greeting as text (speaking it would
+    // talk over the rider) and start recognition immediately, keeping
+    // the user gesture Android Chrome needs for microphone permission.
+    if(!started){ started=true; addMsg(T[lang].greeting,'lee'); menuChips(); }
+    voiceError=null; stoppingVoice=false;
     try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); recog.start(); listening=true; micBtn.classList.add('listening'); statusEl.textContent=T[lang].listening; }
-    catch(e){ statusEl.textContent=T[lang].statusDefault; }
+    catch(e){ listening=false; micBtn.classList.remove('listening'); statusEl.textContent=T[lang].errVoiceRetry; }
   };
   $('sendText').onclick=function(){
     var v=textInput.value.trim(); if(!v) return; textInput.value='';
@@ -929,7 +952,9 @@ document.addEventListener('click', function(e){
 
   applyLang(lang, false);
   if(!SR) statusEl.textContent=T[lang].noVoiceBrowser;
-  leeSay(T[lang].welcome);
+  // Text only on load: browsers block speech before a user tap, and a
+  // queued-but-silent welcome can interfere with the first real reply.
+  addMsg(T[lang].welcome,'lee');
 })();
 </script>
 <script>

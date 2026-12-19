@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Fare Calculator & Book a Ride | Leeway Rides — Shelby & Western NC</title>
-<meta name="description" content="Get an instant fare for a pre-scheduled basic or airport ride with Leeway Rides — no surge pricing, ever. Shelby, Kings Mountain, Gastonia, Forest City, Charlotte and Western NC. Dispatch confirms every booking: 980-470-7973.">
+<meta name="description" content="Get an instant fare for a pre-scheduled basic or airport ride with Leeway Rides — no surge pricing, ever. Shelby, Kings Mountain, Gastonia, Forest City, Charlotte and Western NC. Dispatch confirms every booking.">
 <link rel="canonical" href="https://leewayrides.com/fare-calculator.html">
 <meta property="og:title" content="Leeway Rides Fare Calculator — No Surge Pricing, Ever">
 <meta property="og:description" content="See your fare up front, send your booking request, and dispatch confirms your driver before you pay. Pre-scheduled rides across Shelby & Western NC.">
@@ -95,7 +95,7 @@ document.addEventListener('click', function(e){
 <div class="wrap">
   <div class="topnav">
     <a href="https://leewayrides.com/">← leewayrides.com</a>
-    <a href="tel:+19804707973">📞 980-470-7973</a>
+    <a href="hey-lee.html">💬 Talk to Hey Lee</a>
   </div>
 
   <header>
@@ -222,7 +222,7 @@ document.addEventListener('click', function(e){
     <div class="statusbox hold" id="payPanel" style="display:none"></div>
     <div class="statusbox" id="statusPanel" style="display:none"></div>
     <table id="finalSummary" style="margin-top:12px"></table>
-    <p class="note">Questions or changes? Call dispatch at <strong>980-470-7973</strong>.
+    <p class="note">Questions or changes? Dispatch confirms every booking personally.
     Which way you riding? SAY LEEWAY!</p>
   </div>
 
@@ -238,14 +238,14 @@ document.addEventListener('click', function(e){
   </div>
 
   <p class="note" style="text-align:center">Basic and airport rides are priced right here with our standard fare — no surge, ever.
-  Weekly work rates, broker assignments, and specialty transportation are arranged with dispatch at 980-470-7973.
+  Weekly work rates, broker assignments, and specialty transportation are arranged with dispatch — send a booking request on this page and dispatch will confirm.
   Leeway provides ambulatory transportation — riders must be able to transfer into a vehicle seat.</p>
 
   <footer>
     <a href="https://leewayrides.com/">Home</a> ·
     <a href="https://leewayrides.com/pages/airport-transportation.html">Airport</a> ·
     <a href="https://leewayrides.com/hey-lee.html">Talk to Hey Lee</a><br>
-    Leeway Rides · Powered by LTS Connect Network Inc. · Shelby & Western NC · 980-470-7973
+    Leeway Rides · Powered by LTS Connect Network Inc. · Shelby & Western NC
   </footer>
 </div>
 
@@ -287,7 +287,7 @@ async function checkRideStatus(name, totalStr, box, trip){
     const d = await res.json().catch(() => ({}));
     if(res.status === 503 || d.active === false){
       box.className = "statusbox";
-      box.innerHTML = "Our instant status check is being switched on — dispatch confirms every paid ride personally. Questions? Call <strong>980-470-7973</strong>.";
+      box.innerHTML = "Our instant status check is being switched on — dispatch confirms every paid ride personally.";
       return;
     }
     if(d.matched){
@@ -298,10 +298,10 @@ async function checkRideStatus(name, totalStr, box, trip){
       return;
     }
     box.className = "statusbox hold";
-    box.innerHTML = "We don't see that payment yet. Payments can take a minute to appear — if you just paid, wait a moment and check again. Paid under a different name? No problem — dispatch also matches payments by hand. Still nothing after a few minutes? Call dispatch at <strong>980-470-7973</strong>.";
+    box.innerHTML = "We don't see that payment yet. Payments can take a minute to appear — if you just paid, wait a moment and check again. Paid under a different name? No problem — dispatch also matches payments by hand. Still nothing after a few minutes? Check again shortly — dispatch confirms every paid ride personally.";
   }catch(e){
     box.className = "statusbox hold";
-    box.innerHTML = "We couldn't check just now. Dispatch confirms every paid ride — call <strong>980-470-7973</strong> and we'll confirm you on the spot.";
+    box.innerHTML = "We couldn't check just now. Dispatch confirms every paid ride personally, and yours will be confirmed the same way.";
   }
 }
 function looksLikeAirport(a){ a=a.toLowerCase(); return AIRPORT_WORDS.some(w=>a.includes(w)); }
@@ -562,9 +562,9 @@ async function calculate(){
     const resAll=await Promise.all([pa,pb,...sps]);
     const a=resAll[0], b=resAll[1], stopPts=resAll.slice(2);
     if([a,b,...stopPts].some(p=>p&&p.farAway)){ showError("errorBox","We couldn't find that address nearby — please add the city and state so we can price it accurately."); return; }
-    if(!a||!b||stopPts.some(p=>!p)){ showError("errorBox","We couldn't find one of those addresses. Check the spelling, add the city and state, and try again — or call 980-470-7973."); return; }
+    if(!a||!b||stopPts.some(p=>!p)){ showError("errorBox","We couldn't find one of those addresses. Check the spelling, add the city and state, and try again."); return; }
     const r=await routePath([a,...stopPts,b]);
-    if(!r){ showError("errorBox","We couldn't route that trip. Call 980-470-7973 and we'll quote you by phone."); return; }
+    if(!r){ showError("errorBox","We couldn't route that trip. Please double-check the addresses and try again."); return; }
     const legs=document.getElementById("roundTrip").checked?2:1;
     const driveFare=RATES.baseFare + RATES.perMile*r.miles + RATES.perMinute*r.minutes;
     const legFare=Math.max(driveFare, RATES.minimumFare);
@@ -598,7 +598,7 @@ async function calculate(){
     document.getElementById("routeOut").textContent=`${r.miles.toFixed(1)} miles · about ${Math.round(r.minutes)} minutes`+(legs===2?" · each way":"")+(stopTexts.length?` · includes ${stopTexts.length} stop${stopTexts.length>1?"s":""}`:"")+(isAirport?" · Airport trip — your fare is priced right here, no separate airport quote needed":"")+(TRIP.promo?" · 🎄 December Special: 25% off applied":"");
     document.getElementById("fareResult").style.display="block";
     if(window.gtag){ gtag('event', 'fare_estimate_generated', {page_path: location.pathname, round_trip: legs===2, airport_trip: !!isAirport, total_cents: Math.round(TRIP.total*100)}); }
-  }catch(e){ showError("errorBox","Something went wrong looking that up. Call 980-470-7973 and we'll quote you by phone."); }
+  }catch(e){ showError("errorBox","Something went wrong looking that up. Please double-check the addresses and try again."); }
   finally{ btn.disabled=false; btn.textContent="Get my fare"; }
 }
 
@@ -788,13 +788,13 @@ async function sendBooking(){
     document.getElementById("finalSummary").innerHTML=fs;
     goStep(4);
   }catch(e){
-    showError("errorBox3","We couldn't send that just now. Please call dispatch at 980-470-7973 and we'll book you by phone — your fare above stays the same.");
+    showError("errorBox3","We couldn't send that just now. Please try sending again in a moment — your fare above stays the same.");
     btn.disabled=false; btn.textContent="Send my booking request →";
   }
 }
 </script>
 
-<div class="stickybar"><a class="gold" href="#step1">🚗 Book Online — Start My Fare</a><a href="tel:+19804707973">📞 Call Dispatch</a></div>
+<div class="stickybar"><a class="gold" href="#step1">🚗 Book Online — Start My Fare</a><a href="hey-lee.html">💬 Talk to Hey Lee</a></div>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {

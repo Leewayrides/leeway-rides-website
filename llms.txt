@@ -3,7 +3,7 @@
 > Leeway Rides (LTS Connect Network Inc.) provides pre-scheduled transportation in Shelby and Western North Carolina: non-emergency medical transportation (ambulatory), rides to work, airport transportation, school transportation, and personal trips. All rides are scheduled in advance and confirmed by a human dispatcher before the trip.
 
 ## Contact
-- Phone (call or text): 980-470-7973
+- Booking: online at https://leewayrides.com/fare-calculator.html — dispatch confirms every ride
 - Website: https://leewayrides.com
 - Service areas: Shelby, Kings Mountain, Gastonia, Forest City, Charlotte, and surrounding Western North Carolina communities
 
@@ -36,5 +36,5 @@
 ## How to book
 - Book online (fastest): get an instant fare and send a booking request at https://leewayrides.com/fare-calculator.html
 - Talk to Hey Lee, the Leeway Rides voice assistant: https://leewayrides.com/hey-lee.html
-- Prefer to talk? Call or text dispatch at 980-470-7973
+- Questions? Book online at leewayrides.com — dispatch confirms every ride personally
 - A booking request is not a confirmed reservation; dispatch contacts every customer to confirm the ride and price.

@@ -597,6 +597,7 @@ async function calculate(){
     document.getElementById("totalOut").textContent=money(TRIP.total);
     document.getElementById("routeOut").textContent=`${r.miles.toFixed(1)} miles · about ${Math.round(r.minutes)} minutes`+(legs===2?" · each way":"")+(stopTexts.length?` · includes ${stopTexts.length} stop${stopTexts.length>1?"s":""}`:"")+(isAirport?" · Airport trip — your fare is priced right here, no separate airport quote needed":"")+(TRIP.promo?" · 🎄 December Special: 25% off applied":"");
     document.getElementById("fareResult").style.display="block";
+    if(window.gtag){ gtag('event', 'fare_estimate_generated', {page_path: location.pathname, round_trip: legs===2, airport_trip: !!isAirport, total_cents: Math.round(TRIP.total*100)}); }
   }catch(e){ showError("errorBox","Something went wrong looking that up. Call 980-470-7973 and we'll quote you by phone."); }
   finally{ btn.disabled=false; btn.textContent="Get my fare"; }
 }
@@ -747,6 +748,7 @@ async function sendBooking(){
     const settled=await Promise.allSettled([emailSend,ltsSend]);
     if(!settled.some(x=>x.status==="fulfilled")) throw new Error("submit failed");
     if(window.gtag){ gtag('event', 'quote_submission', {page_path: location.pathname, source: 'fare_calculator'}); }
+    if(window.gtag){ gtag('event', 'booking_completed', {page_path: location.pathname, source: 'fare_calculator', booking_reference: ref, total_cents: Math.round(TRIP.total*100)}); }
     const cb=document.getElementById("confirmBox");
     const firstName=(TRIP.name||"").trim().split(/\s+/)[0] || "there";
     if(SQUARE_PAY_LINK){

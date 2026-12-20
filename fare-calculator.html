@@ -177,6 +177,24 @@ document.addEventListener('click', function(e){
       </div>
       <div></div>
     </div>
+    <!-- Flight Capture (Dec 20, 2026 — David: "We need to always have those
+         flight numbers"): shown only when a pickup is at an airport; the
+         flight number is REQUIRED to continue (reviewBooking enforces it,
+         and the LTS intake holds the request for a human without one). -->
+    <div id="flightBlock" style="display:none">
+      <div class="row">
+        <div><label for="airline">Airline (optional)</label><input id="airline" type="text" placeholder="e.g., American Airlines"></div>
+        <div><label for="flightNumber">Flight number (so your driver can track your flight)</label><input id="flightNumber" type="text" placeholder="e.g., AA1234"></div>
+      </div>
+      <p class="note">Flying in? Your driver watches this flight, so if it runs late, your pickup adjusts with it.</p>
+    </div>
+    <div id="returnFlightBlock" style="display:none">
+      <div class="row">
+        <div><label for="returnAirline">Return flight airline (optional)</label><input id="returnAirline" type="text" placeholder="e.g., Delta"></div>
+        <div><label for="returnFlightNumber">Return flight number (so your driver can track your flight)</label><input id="returnFlightNumber" type="text" placeholder="e.g., DL987"></div>
+      </div>
+      <p class="note">Your return pickup is at the airport too — same thing: your driver tracks this flight.</p>
+    </div>
     <div class="row">
       <div><label for="passengers">Passengers</label>
         <select id="passengers"><option>1</option><option>2</option><option>3</option><option>4</option><option value="5+">5+ (custom quote)</option></select></div>
@@ -193,7 +211,7 @@ document.addEventListener('click', function(e){
       <option>Word of mouth</option><option>Other</option>
     </select>
     <label for="notes">Notes for dispatch (optional)</label>
-    <textarea id="notes" placeholder="Gate code, child seat needs, flight number…"></textarea>
+    <textarea id="notes" placeholder="Gate code, child seat needs, anything dispatch should know…"></textarea>
     <div class="error" id="errorBox2"></div>
     <button onclick="reviewBooking()">Review my booking →</button>
     <button class="ghost" onclick="goStep(1)">← Back to fare</button>
@@ -501,7 +519,9 @@ function goStep(n){
   document.querySelectorAll(".step").forEach(s=>s.classList.remove("show"));
   document.getElementById("step"+n).classList.add("show");
   document.querySelectorAll("#stepBar div").forEach(d=>d.classList.toggle("on", +d.dataset.s===n));
-  if(n===2){ const rr=document.getElementById("returnRow"); if(rr) rr.style.display=(TRIP&&TRIP.legs===2)?"":"none"; }
+  if(n===2){ const rr=document.getElementById("returnRow"); if(rr) rr.style.display=(TRIP&&TRIP.legs===2)?"":"none";
+    const fb=document.getElementById("flightBlock"); if(fb) fb.style.display=(TRIP&&TRIP.pickupAirport)?"":"none";
+    const rfb=document.getElementById("returnFlightBlock"); if(rfb) rfb.style.display=(TRIP&&TRIP.legs===2&&TRIP.dropoffAirport)?"":"none"; }
   window.scrollTo({top:0,behavior:"smooth"});
 }
 
@@ -572,7 +592,7 @@ async function calculate(){
     const stopsFee=RATES.extraStopFee*+document.getElementById("stops").value;
     const bagsFee=RATES.extraBagFee*+document.getElementById("extraBags").value;
     const overFee=RATES.oversizedFee*+document.getElementById("oversized").value;
-    TRIP={ pickup, dropoff, airport: isAirport, stopsList: stopTexts, pickupPt:a, miles:r.miles, minutes:r.minutes, legs, legFare,
+    TRIP={ pickup, dropoff, airport: isAirport, pickupAirport: looksLikeAirport(pickup), dropoffAirport: looksLikeAirport(dropoff), stopsList: stopTexts, pickupPt:a, miles:r.miles, minutes:r.minutes, legs, legFare,
       stopsFee, bagsFee, overFee, earlyFee:0,
       promo: decPromoActive() && isStation,
       transportation: legFare*legs + stopsFee + bagsFee + overFee };
@@ -620,6 +640,15 @@ function reviewBooking(){
     if(!rt){ showError("errorBox2","This is a round trip — please add your return pickup time and choose AM or PM so dispatch can schedule your ride back."); return; }
     returnTime=rt.display;
   }
+  // Flight Capture (Dec 20, 2026): an airport pickup cannot be sent
+  // without its flight number — that is the whole point of the field.
+  const flightNumber=document.getElementById("flightNumber").value.trim();
+  const airline=document.getElementById("airline").value.trim();
+  if(TRIP.pickupAirport && !flightNumber){ showError("errorBox2","We need your flight number so your driver can track your flight — it's on your boarding pass or booking email (like AA1234)."); return; }
+  const returnFlightNumber=document.getElementById("returnFlightNumber").value.trim();
+  const returnAirline=document.getElementById("returnAirline").value.trim();
+  if(TRIP.legs===2 && TRIP.dropoffAirport && !returnFlightNumber){ showError("errorBox2","Your return pickup is at the airport too — please add the return flight number so your driver can track that flight."); return; }
+  TRIP.flightNumber=flightNumber; TRIP.airline=airline; TRIP.returnFlightNumber=returnFlightNumber; TRIP.returnAirline=returnAirline;
   TRIP.date=date; TRIP.time=time; TRIP.returnTime=returnTime; TRIP.name=name; TRIP.phone=phone; TRIP.email=email;
   TRIP.passengers=document.getElementById("passengers").value;
   TRIP.heard=document.getElementById("heard").value;
@@ -633,7 +662,7 @@ function reviewBooking(){
   // Review flags: long empty pickup (pickup far from service core) or very long trip
   const emptyMi=haversineMi(SHELBY, TRIP.pickupPt);
   TRIP.flags=[];
-  if(TRIP.airport) TRIP.flags.push("airport trip — priced right here on the calculator; dispatch will confirm your flight details and driver availability");
+  if(TRIP.airport) TRIP.flags.push("airport trip — priced right here on the calculator" + (TRIP.flightNumber ? "; flight " + (TRIP.airline ? TRIP.airline + " " : "") + TRIP.flightNumber + " captured on the booking" : "") + "; dispatch will confirm driver availability");
   if(TRIP.promo) TRIP.flags.push("December Special applied — 25% off: regular total " + money(TRIP.totalBeforePromo) + ", rider pays promo total " + money(TRIP.total));
   if(emptyMi>60) TRIP.flags.push("pickup is well outside our Shelby/Western NC core — dispatch will review the empty drive to your pickup");
   if(TRIP.miles>100) TRIP.flags.push("long-distance trip (over 100 miles one-way) — dispatch confirms these personally");
@@ -710,6 +739,8 @@ async function sendBooking(){
   fd.append("Trip Date", TRIP.date);
   fd.append("Pickup Time", TRIP.time);
   if(TRIP.legs===2) fd.append("Return Pickup Time", TRIP.returnTime);
+  if(TRIP.flightNumber) fd.append("Flight Number", (TRIP.airline ? TRIP.airline + " " : "") + TRIP.flightNumber);
+  if(TRIP.returnFlightNumber) fd.append("Return Flight Number", (TRIP.returnAirline ? TRIP.returnAirline + " " : "") + TRIP.returnFlightNumber);
   fd.append("Passengers", TRIP.passengers);
   fd.append("Round Trip", TRIP.legs===2 ? "Yes" : "No");
   fd.append("Distance (miles)", TRIP.miles.toFixed(1));
@@ -738,6 +769,9 @@ async function sendBooking(){
       website:(document.getElementById("website")||{}).value||"",
       name:TRIP.name, phone:TRIP.phone, email:TRIP.email||"",
       tripType:TRIP.airport?"Airport":"Basic ride", airport:!!TRIP.airport,
+      pickupAirport:!!TRIP.pickupAirport, dropoffAirport:!!TRIP.dropoffAirport,
+      airline:TRIP.airline||"", flightNumber:TRIP.flightNumber||"",
+      returnAirline:TRIP.returnAirline||"", returnFlightNumber:TRIP.returnFlightNumber||"",
       pickup:TRIP.pickup, destination:TRIP.dropoff, stops:TRIP.stopsList||[],
       date:TRIP.date, time:TRIP.time, returnTime:TRIP.returnTime||"",
       roundTrip:TRIP.legs===2, passengers:String(TRIP.passengers),
@@ -774,6 +808,8 @@ async function sendBooking(){
     fs+=`<tr><td>Ride</td><td>${TRIP.pickup} → ${TRIP.dropoff}</td></tr>`;
     if(TRIP.stopsList) TRIP.stopsList.forEach((s,i)=>{ fs+=`<tr><td>Stop ${i+1}</td><td>${s}</td></tr>`; });
     fs+=`<tr><td>When</td><td>${TRIP.date} at ${TRIP.time}${TRIP.legs===2?" · round trip · return pickup "+TRIP.returnTime:""}</td></tr>`;
+    if(TRIP.flightNumber) fs+=`<tr><td>Flight</td><td>${(TRIP.airline?TRIP.airline+" ":"")+TRIP.flightNumber} — your driver tracks this flight</td></tr>`;
+    if(TRIP.returnFlightNumber) fs+=`<tr><td>Return flight</td><td>${(TRIP.returnAirline?TRIP.returnAirline+" ":"")+TRIP.returnFlightNumber}</td></tr>`;
     fs+=`<tr><td>Rider</td><td>${TRIP.name} · ${TRIP.passengers} passenger(s)</td></tr>`;
     if(TRIP.email) fs+=`<tr><td>Confirmation copy</td><td>Emailed to ${TRIP.email}</td></tr>`;
     fs+=`<tr><td>Trip</td><td>${TRIP.miles.toFixed(1)} mi · about ${Math.round(TRIP.minutes)} min</td></tr>`;

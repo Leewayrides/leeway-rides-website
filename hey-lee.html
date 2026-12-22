@@ -756,6 +756,50 @@ document.addEventListener('click', function(e){
     askStep();
   }
 
+  /* Hey Lee Live Data Phase 1 (Dec 22, 2026 — David: live traffic +
+     weather across all spectrums): traffic and weather questions
+     leave the canned brain. She sends the question to the ONE live
+     service on the LTS backend (app.ltsfamily.com/api/heylee/public-live)
+     — every API key stays server-side, nothing sensitive lives in
+     this page — and reads back its answer with its source and
+     timestamp. If the service can't be reached she says she can't
+     verify live conditions right now; she never guesses at traffic
+     or weather. Detection mirrors the backend's intent rules:
+     a traffic cue PLUS a road or a place, or a weather cue. */
+  var LIVE_TRAFFIC_RE = /(traffic|accident|crash|closure|closed|delays?|congestion|jam|road ?work|construction|detour|wreck|blocked|tr[aá]fico|accidente|cierre|cerrad|demora|atasco)/i;
+  var LIVE_CLEAR_RE = /\b(clear|open|moving|flowing|libre|despejado)\b/i;
+  var LIVE_ROAD_RE = /\b(i[-\s]?85|i[-\s]?40|i[-\s]?77|i[-\s]?26|us[-\s]?321|us[-\s]?74|us[-\s]?29|nc[-\s]?150|nc[-\s]?27|nc[-\s]?18|\b321\b)\b/i;
+  var LIVE_PLACE_RE = /(hickory|shelby|charlotte|gastonia|kings mountain|lincolnton|forest city|rutherfordton|lenoir|morganton|bessemer|cherryville|boiling springs|mooresville|concord|monroe|asheville|spindale|grover|airport|clt)/i;
+  var LIVE_WEATHER_STRONG_RE = /(weather|forecast|rain|snow|storm|thunder|hurricane|tornado|clima|lluvia|nieve|tormenta|pron[oó]stico)/i;
+  var LIVE_WEATHER_WEAK_RE = /(temperature|wind|flood|icy|temperatura)/i;
+  var LIVE_TIME_RE = /\b(today|tomorrow|tonight|right now|hoy|mañana|esta noche)\b/i;
+  function liveIntentHL(text){
+    var t=String(text||'');
+    var weatherCue = LIVE_WEATHER_STRONG_RE.test(t) || (LIVE_WEATHER_WEAK_RE.test(t) && (LIVE_PLACE_RE.test(t) || LIVE_TIME_RE.test(t)));
+    if(weatherCue && !LIVE_TRAFFIC_RE.test(t)) return 'weather';
+    if((LIVE_TRAFFIC_RE.test(t) || LIVE_CLEAR_RE.test(t)) && (LIVE_ROAD_RE.test(t) || LIVE_PLACE_RE.test(t) || /\b(from|to|towards?|hacia)\b/i.test(t))) return 'traffic';
+    return null;
+  }
+  var LIVE_STR = {
+    en: { checking: 'Let me check that live for you…',
+          cant: "I can't verify live conditions right now — the live feed isn't answering, and I won't guess at traffic or weather. Try me again in a few minutes, or check DriveNC before you roll." },
+    es: { checking: 'Déjeme revisar eso en vivo…',
+          cant: 'No puedo verificar las condiciones en vivo ahora mismo — la fuente no está respondiendo, y no voy a adivinar el tráfico ni el clima. Inténtelo de nuevo en unos minutos, o revise DriveNC antes de salir.' }
+  };
+  function askLiveHL(text){
+    var S=LIVE_STR[lang]||LIVE_STR.en;
+    leeSay(S.checking);
+    fetch('https://app.ltsfamily.com/api/heylee/public-live',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:text, lang:lang})})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        var a=d && d.answer;
+        if(a && a.text && a.intent!=='unknown'){ leeSay(a.text); }
+        else { leeSay(S.cant); }
+        leeSay(T[lang].menuAfterFaq); menuChips();
+      })
+      .catch(function(){ leeSay(S.cant); menuChips(); });
+  }
+
   function faqAnswer(text){
     var t=' '+text.toLowerCase()+' ';
     for(var i=0;i<FAQ.length;i++){ for(var j=0;j<FAQ[i].k.length;j++){ if(t.indexOf(FAQ[i].k[j])>-1){ if(FAQ[i].k[j]==='how much') quoteArmed=true; return FAQ[i].a[lang]; } } }
@@ -1073,6 +1117,7 @@ document.addEventListener('click', function(e){
       if(/talk to dispatch|hablar con despacho/i.test(text) || /^(human|person|dispatch|humano)$/i.test(text)){
         leeSay(T[lang].dispatchLine); menuChips(); return;
       }
+      if(liveIntentHL(text)){ askLiveHL(text); return; }
       var qp=parseQuoteRequestHL(text);
       if(qp){ startQuote(qp); return; }
       var fa=faqAnswer(text);

@@ -22,7 +22,7 @@
   #chat{display:flex;flex-direction:column;gap:10px;max-height:46vh;overflow-y:auto;padding:4px 2px 10px;}
   .msg{max-width:88%;padding:11px 14px;border-radius:16px;line-height:1.45;font-size:.98rem;animation:fade .25s ease-in;}
   @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;}}
-  .lee{background:rgba(255,255,255,.12);align-self:flex-start;border-bottom-left-radius:4px;}
+  .lee{background:rgba(255,255,255,.12);align-self:flex-start;border-bottom-left-radius:4px;white-space:pre-line;}
   .lee::before{content:"Hey Lee · AI";display:block;font-size:.68rem;font-weight:700;color:var(--gold);letter-spacing:.6px;margin-bottom:3px;text-transform:uppercase;}
   .me{background:var(--gold);color:#241203;align-self:flex-end;border-bottom-right-radius:4px;font-weight:500;}
   .controls{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:8px;}
@@ -494,8 +494,17 @@ document.addEventListener('click', function(e){
         var drive=RATES.baseFare + RATES.perMile*r.miles + RATES.perMinute*r.minutes;
         var legFare=Math.max(drive, RATES.minimumFare);
         var transportation=legFare*legs + RATES.extraStopFee*stopList.length;
+        // Early-pickup fee (Dec 22, 2026): the fare calculator adds the
+        // published $20 fee into its booking total for a pre-5:00 AM
+        // pickup (once, on the outbound leg). Hey Lee used to leave it
+        // out and only warn about it, so her number ran $20 under the
+        // calculator's for early trips. It is included here now —
+        // itemized on fareQuote.earlyFee — so her quote matches the
+        // calculator's final total for the same trip.
+        var earlyFee=0, tHour=parseTimeHour(answers.time);
+        if(tHour!==null && tHour<5){ earlyFee=RATES.earlyPickupFee; transportation+=earlyFee; }
         var total=Math.max(transportation + RATES.bookingFee, RATES.minimumTotal);
-        fareQuote={total:total, miles:r.miles, minutes:r.minutes, legs:legs, stops:stopList.length};
+        fareQuote={total:total, miles:r.miles, minutes:r.minutes, legs:legs, stops:stopList.length, driveFare:drive, legFare:legFare, transportation:transportation, earlyFee:earlyFee};
         // December Special: 25% off when the booking date is Dec 1-22, 2026
         // and the trip touches an airport, train station, or bus station.
         var stationTrip=looksLikeStationTrip(answers.pickup) || looksLikeStationTrip(answers.destination) || stopList.some(function(s){ return looksLikeStationTrip(s); });
@@ -526,8 +535,8 @@ document.addEventListener('click', function(e){
         ? 'Y una buena noticia: ese precio ya incluye nuestro Especial de Diciembre — 25% de descuento en viajes al aeropuerto, la estación de tren o la estación de autobuses reservados en línea del 1 al 22 de diciembre. Se ahorra '+money2(fareQuote.promoSavings)+' sobre la tarifa regular de '+money2(fareQuote.totalBeforePromo)+'.'
         : 'And good news: that price already includes our December Special — 25% off airport, train station, and bus station trips booked online December 1 through 22. You save '+money2(fareQuote.promoSavings)+' off the regular '+money2(fareQuote.totalBeforePromo)+' fare.');
       if(early) leeSay(lang==='es'
-        ? 'Un aviso: las recogidas antes de las 5:00 AM llevan la tarifa publicada de $20 por tramo temprano — despacho la incluirá en su total confirmado.'
-        : "One heads-up: pickups before 5:00 AM carry the published $20 early-pickup fee per leg — dispatch will include it in your confirmed total.");
+        ? 'Esa estimación ya incluye la tarifa publicada de $20 por recogida antes de las 5:00 AM.'
+        : 'That estimate already includes the published $20 early-pickup fee for a pickup before 5:00 AM.');
       return;
     }
     if(fareQuote.skip==='recurring'){ leeSay(lang==='es'
@@ -544,9 +553,212 @@ document.addEventListener('click', function(e){
       : "I couldn't calculate that route automatically — dispatch will give you your exact fare when they call.");
   }
 
+  // ===== CONVERSATIONAL FARE QUOTES (Dec 22, 2026 — David: "it would
+  // be very freaking cool if she could rip off prices too if she had
+  // the fare calculator in her brain") =====
+  // A visitor who just wants a price now gets one right here in the
+  // conversation — no full booking intake first. She runs the SAME
+  // engine the fare calculator uses (computeFare above: same local-
+  // first geocoding, same OSRM routing, same published rates), so her
+  // number matches the calculator's for the same trip. She collects
+  // pickup, destination, date + pickup time (the time drives the
+  // pre-5:00 AM early-pickup fee) and one-way vs round trip, then
+  // reads back the itemized estimate the way the calculator presents
+  // it, and offers to turn it into a booking request on the spot.
+  // Every quote is an ESTIMATE — the flat total locks when dispatch
+  // confirms — and she never promises coverage or a driver.
+  var qState=null; // {pickup, destination, dateText, timeText, roundtrip, stage, cityKind, cityTries, timeTried}
+  var quoteArmed=false; // true right after the generic price FAQ was served
+
+  function cleanAddrHL(s){
+    return String(s||'').replace(/\s+(how much.*|what would.*|what's the.*|what is the.*|please.*)$/i,'').replace(/[?.!,]+\s*$/,'').replace(/\s+(cost|price|fare)(\s+me)?$/i,'').replace(/[?.!,]+\s*$/,'').replace(/\s+/g,' ').trim();
+  }
+  function normalizePlaceHL(s){
+    // "the airport" / "CLT" on its own means Charlotte Douglas — the
+    // geocoder can't price a bare "the airport", so name the place.
+    if(/^(the )?airport$/i.test(s) || /^clt$/i.test(s)) return 'Charlotte Douglas International Airport, Charlotte, NC';
+    return s;
+  }
+  function parseFromToHL(text){
+    var raw=String(text||'');
+    var m=raw.match(/from\s+(.+?)\s+to\s+(.+?)\s*[?.!]*\s*$/i);
+    if(m) return {pickup:normalizePlaceHL(cleanAddrHL(m[1])), destination:normalizePlaceHL(cleanAddrHL(m[2]))};
+    // Bare "X to Y" (e.g. right after she invited the addresses) —
+    // short strings only, and never a sentence fragment like
+    // "take me to ..." or "I need to ...".
+    if(raw.length<=70){
+      var m2=raw.match(/^\s*(.+?)\s+to\s+(.+?)\s*[?.!]*\s*$/i);
+      if(m2 && !/^(i|we|you|he|she|they|it|take|get|bring|drive|pick|need|want|going|headed|how|what|when|where|why|who|do|does|can|could|would|is|are)\b/i.test(m2[1]) && !/how much/i.test(m2[1])) return {pickup:normalizePlaceHL(cleanAddrHL(m2[1])), destination:normalizePlaceHL(cleanAddrHL(m2[2]))};
+    }
+    return null;
+  }
+  function parseDestOnlyHL(text){
+    var m=String(text||'').match(/(?:ride|trip|go|drive|viaje|ir)\s+to\s+(.+?)\s*[?.!]*\s*$/i);
+    return m?normalizePlaceHL(cleanAddrHL(m[1])):null;
+  }
+  function hasPriceIntentHL(text){
+    var t=' '+String(text||'').toLowerCase()+' ';
+    // Questions other answers own: add-on items, discounts, recurring
+    // arrangements (dispatch-quoted weekly — never priced per-trip).
+    if(/(car seat|booster|child seat|extra bag|silla de ni|asiento de ni|asiento infantil)/.test(t)) return false;
+    if(/(discount|promo|promotion|special|coupon|descuento|promoci|oferta)/.test(t)) return false;
+    if(/(every (day|week|morning)|each (day|week)|recurring|weekly|diario|cada (día|dia|semana)|todas las semanas|entre semana)/.test(t)) return false;
+    if(/(how much|how much would|what would (it|that|a ride|the ride) cost|what('s| is) the (cost|price|fare)|cost of (a|the) (ride|trip)|price of (a|the) (ride|trip)|cuánto cuesta|cuanto cuesta|cuánto sale|cuanto sale|cuesta un viaje|cuesta el viaje)/.test(t)) return true;
+    if(/\b(quote|cotización|cotizacion)\b/.test(t) && /(ride|trip|viaje|airport|aeropuerto)/.test(t)) return true;
+    return false;
+  }
+  function parseQuoteRequestHL(text){
+    var ft=parseFromToHL(text);
+    if(ft && ft.pickup && ft.destination){
+      if(hasPriceIntentHL(text) || quoteArmed) return ft;
+      return null;
+    }
+    if(!hasPriceIntentHL(text)) return null;
+    var d=parseDestOnlyHL(text);
+    return {pickup:'', destination:d||''};
+  }
+  function startQuote(seed){
+    mode='quote'; quoteArmed=false;
+    qState={pickup:(seed&&seed.pickup)||'', destination:(seed&&seed.destination)||'', dateText:'', timeText:'', roundtrip:'', stage:'', cityKind:'', cityTries:0, timeTried:false};
+    leeSay(lang==='es' ? '¡Con gusto le doy el precio de ese viaje!' : 'Happy to price that trip for you!');
+    askQuoteStep();
+  }
+  function askQuoteStep(){
+    if(!qState.pickup){ qState.stage='pickup'; leeSay(lang==='es'?'¿Dónde debemos recogerle? Una dirección exacta me da el precio más preciso.':'Where would we pick you up? A street address gives me the most accurate price.'); setChips([]); return; }
+    if(!qState.destination){ qState.stage='destination'; leeSay(lang==='es'?'¿Y a dónde va?':'And where are you headed?'); setChips([]); return; }
+    if(!qState.timeText){ qState.stage='when'; leeSay(lang==='es'?'¿Qué día y a qué hora es la recogida? La hora importa: las recogidas antes de las 5:00 AM llevan una tarifa de $20. (Ejemplo: viernes a las 10:00 AM)':'What date, and what time is the pickup? The time matters — pickups before 5:00 AM carry a $20 early-pickup fee. (Example: Friday at 10:00 AM)'); setChips(lang==='es'?['Hoy 10:00 AM','Mañana 8:00 AM']:['Today 10:00 AM','Tomorrow 8:00 AM']); return; }
+    if(!qState.roundtrip){ qState.stage='roundtrip'; leeSay(lang==='es'?'¿Es solo ida, o también necesita el viaje de regreso — ida y vuelta?':'Is that one-way, or do you need the ride back too — a round trip?'); setChips(lang==='es'?['Solo ida','Ida y vuelta']:['One way','Round trip']); return; }
+    runQuote();
+  }
+  function handleQuote(text){
+    var t=String(text||'').trim(); if(!t||!qState) return;
+    if(isCancelIntent(t)){ leeSay(T[lang].switchToCallback); qState=null; startCallback(); return; }
+    if(qState.stage==='city'){
+      qState.cityTries++;
+      if(qState.cityKind==='pickup') qState.pickup=qState.pickup+', '+t; else qState.destination=qState.destination+', '+t;
+      qState.stage=''; runQuote(); return;
+    }
+    if(qState.stage==='pickup'){
+      var ft=parseFromToHL(t);
+      if(ft && ft.pickup){ qState.pickup=ft.pickup; if(ft.destination && !qState.destination) qState.destination=ft.destination; }
+      else qState.pickup=normalizePlaceHL(t);
+      askQuoteStep(); return;
+    }
+    if(qState.stage==='destination'){ qState.destination=normalizePlaceHL(t); askQuoteStep(); return; }
+    if(qState.stage==='when'){
+      var hr=parseTimeHour(t);
+      if(hr===null && !qState.timeTried){
+        qState.timeTried=true;
+        leeSay(lang==='es'?'¿Y a qué hora? Dígame la hora de recogida — por ejemplo, 10:00 AM o 4:30 AM.':'And what time? Tell me the pickup time — for example, 10:00 AM or 4:30 AM.');
+        setChips(['10:00 AM','8:00 AM','4:30 AM']); return;
+      }
+      if(hr!==null){
+        var tm=t.match(/(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.))/i);
+        qState.timeText=tm?tm[1].replace(/\s+/g,' ').trim():t;
+        qState.dateText=t.replace(/(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.))/ig,'').replace(/\bat\b/gi,'').replace(/\s+/g,' ').trim();
+      } else { qState.timeText=t; qState.dateText=''; }
+      askQuoteStep(); return;
+    }
+    if(qState.stage==='roundtrip'){
+      qState.roundtrip=/round|back|return|ida y vuelta|regreso|vuelta/i.test(t)?'Yes':'No';
+      askQuoteStep(); return;
+    }
+    if(qState.stage==='bookoffer'){
+      if(/^(y|yes|yeah|yep|sure|ok|please|sí|si|claro|book)\b/i.test(t)){ quoteToBooking(); return; }
+      qState=null; mode='menu';
+      leeSay(lang==='es'?'¡Perfecto — esa estimación queda aquí cuando la necesite! Cuando quiera, puedo tomar su solicitud aquí mismo, o puede reservar en línea en leewayrides.com.':'No problem — that estimate stands whenever you need it. When you\'re ready, I can take your request right here, or you can book online at leewayrides.com.');
+      menuChips(); return;
+    }
+  }
+  function runQuote(){
+    qState.stage='pricing';
+    leeSay(lang==='es'?'Un momento — calculo esa tarifa…':'One moment — let me price that…');
+    answers.pickup=qState.pickup; answers.destination=qState.destination;
+    answers.roundtrip=qState.roundtrip||'No'; answers.time=qState.timeText;
+    answers.stops=''; answers.recurring='One-time';
+    computeFare().then(function(){ presentQuote(); });
+  }
+  function presentQuote(){
+    if(!qState) return;
+    if(fareQuote && fareQuote.total){ quoteBreakdownSay(); offerBooking(); return; }
+    if(fareQuote && fareQuote.skip==='city' && qState.cityTries<2){
+      Promise.all([geocodeHL(qState.pickup), geocodeHL(qState.destination)]).then(function(pts){
+        if(!qState) return;
+        var kind=(pts[0] && pts[0].farAway)?'pickup':'destination';
+        qState.cityKind=kind; qState.stage='city';
+        leeSay(lang==='es'
+          ? 'Quiero cotizar el viaje correcto: no encontré '+(kind==='pickup'?'su lugar de recogida':'su destino')+' cerca de aquí, y no quiero adivinar. ¿En qué ciudad está?'
+          : 'I want to price the right trip: I couldn\'t find '+(kind==='pickup'?'your pickup':'your destination')+' nearby, and I won\'t guess. What city is that in?');
+        setChips(['Shelby, NC','Kings Mountain, NC','Gastonia, NC','Forest City, NC','Charlotte, NC']);
+      });
+      return;
+    }
+    if(fareQuote && fareQuote.skip==='address'){
+      leeSay(lang==='es'
+        ? 'No pude ubicar una de esas direcciones con exactitud, así que no voy a adivinar un precio — despacho le dará su tarifa exacta cuando le llame.'
+        : "I couldn't pin down one of those addresses exactly, so I won't guess a price — dispatch will give you your exact fare when they call.");
+    } else {
+      leeSay(lang==='es'
+        ? 'No pude calcular esa ruta automáticamente — despacho le dará su tarifa exacta cuando le llame.'
+        : "I couldn't calculate that route automatically — dispatch will give you your exact fare when they call.");
+    }
+    offerBooking();
+  }
+  function quoteBreakdownSay(){
+    var q=fareQuote, L=[];
+    if(lang==='es'){
+      L.push('Aquí tiene su estimación — '+qState.pickup+' → '+qState.destination+':');
+      L.push('• Tarifa base: '+money2(RATES.baseFare)+' por tramo');
+      L.push('• Distancia: '+q.miles.toFixed(1)+' mi × '+money2(RATES.perMile)+' = '+money2(RATES.perMile*q.miles));
+      L.push('• Tiempo de viaje: ~'+Math.round(q.minutes)+' min × $0.12 = '+money2(RATES.perMinute*q.minutes));
+      if(q.legFare>q.driveFare) L.push('• Tarifa mínima por tramo aplicada: '+money2(RATES.minimumFare));
+      L.push('• Tarifa por tramo: '+money2(q.legFare));
+      if(q.legs===2) L.push('• Ida y vuelta (2 tramos): '+money2(q.legFare*2));
+      if(q.earlyFee) L.push('• Tarifa por recogida antes de las 5:00 AM: '+money2(q.earlyFee));
+      L.push('• Transporte: '+money2(q.transportation));
+      L.push('• Tarifa de reserva: '+money2(RATES.bookingFee));
+      if(q.promo) L.push('• Descuento por reservar en línea: −'+money2(q.promoSavings)+' (total antes del descuento: '+money2(q.totalBeforePromo)+')');
+      L.push('Total estimado: '+money2(q.total)+(q.legs===2?' (ida y vuelta)':' (solo ida)'));
+    } else {
+      L.push("Here's your estimate — "+qState.pickup+' → '+qState.destination+':');
+      L.push('• Base fare: '+money2(RATES.baseFare)+' per leg');
+      L.push('• Distance: '+q.miles.toFixed(1)+' mi × '+money2(RATES.perMile)+' = '+money2(RATES.perMile*q.miles));
+      L.push('• Travel time: ~'+Math.round(q.minutes)+' min × $0.12 = '+money2(RATES.perMinute*q.minutes));
+      if(q.legFare>q.driveFare) L.push('• Minimum fare applied: '+money2(RATES.minimumFare)+' per leg');
+      L.push('• Fare per leg: '+money2(q.legFare));
+      if(q.legs===2) L.push('• Round trip (2 legs): '+money2(q.legFare*2));
+      if(q.earlyFee) L.push('• Early-pickup fee (before 5:00 AM): '+money2(q.earlyFee));
+      L.push('• Transportation fare: '+money2(q.transportation));
+      L.push('• Booking fee: '+money2(RATES.bookingFee));
+      if(q.promo) L.push('• Online booking discount: −'+money2(q.promoSavings)+' (total before discount: '+money2(q.totalBeforePromo)+')');
+      L.push('Estimated total: '+money2(q.total)+(q.legs===2?' (round trip)':' (one way)'));
+    }
+    leeSay(L.join('\n'));
+    leeSay(lang==='es'
+      ? 'Es una estimación — despacho confirma su total final, y ese precio confirmado queda fijo: sin recargos por demanda, nunca. El equipaje va incluido: 2 maletas facturadas y 2 de mano sin costo; las maletas extra cuestan $10 cada una.'
+      : "That's an estimate — dispatch confirms your final total, and that confirmed price is locked: no surge pricing, ever. Bags are covered too: 2 checked and 2 carry-on included free; extra bags are $10 each.");
+  }
+  function offerBooking(){
+    if(!qState) return;
+    qState.stage='bookoffer';
+    leeSay(lang==='es'?'¿Quiere que convierta esto en una solicitud de viaje? Despacho lo revisa y le confirma su total final y su conductor.':'Want me to turn this into a booking request? Dispatch reviews it and confirms your final total and your driver.');
+    setChips(lang==='es'?['Sí, reservar este viaje','Solo el precio, gracias']:['Yes — book this trip','Just the quote, thanks']);
+  }
+  function quoteToBooking(){
+    var keep={pickup:qState.pickup, destination:qState.destination, time:qState.timeText, date:qState.dateText, roundtrip:qState.roundtrip};
+    qState=null;
+    startBooking(null);
+    answers.pickup=keep.pickup; answers.destination=keep.destination;
+    answers.time=keep.time; answers.roundtrip=keep.roundtrip;
+    if(keep.date) answers.date=keep.date;
+    stepIdx=0;
+    leeSay(lang==='es'?'¡Perfecto — ya tengo la mayor parte! Solo faltan unos detalles.':'Perfect — I already have most of it! Just a few details left.');
+    askStep();
+  }
+
   function faqAnswer(text){
     var t=' '+text.toLowerCase()+' ';
-    for(var i=0;i<FAQ.length;i++){ for(var j=0;j<FAQ[i].k.length;j++){ if(t.indexOf(FAQ[i].k[j])>-1) return FAQ[i].a[lang]; } }
+    for(var i=0;i<FAQ.length;i++){ for(var j=0;j<FAQ[i].k.length;j++){ if(t.indexOf(FAQ[i].k[j])>-1){ if(FAQ[i].k[j]==='how much') quoteArmed=true; return FAQ[i].a[lang]; } } }
     return null;
   }
   function looksLikeQuestion(text){
@@ -778,6 +990,12 @@ document.addEventListener('click', function(e){
     }).catch(function(){ addrValidated=true; showSummary(); });
   }
   function askStep(){
+    // Skip steps already answered — only happens when a fare quote was
+    // converted into a booking request (quoteToBooking pre-fills the
+    // pickup, destination, time, and round-trip answers). In the plain
+    // booking flow the current step's answer is never set yet, so this
+    // loop never skips anything there.
+    while(stepIdx<T[lang].steps.length && answers[T[lang].steps[stepIdx].key]) stepIdx++;
     if(stepIdx>=T[lang].steps.length){ validateAddressesThenSummary(); return; }
     var s=T[lang].steps[stepIdx]; leeSay(s.q); setChips(s.chips);
   }
@@ -855,6 +1073,8 @@ document.addEventListener('click', function(e){
       if(/talk to dispatch|hablar con despacho/i.test(text) || /^(human|person|dispatch|humano)$/i.test(text)){
         leeSay(T[lang].dispatchLine); menuChips(); return;
       }
+      var qp=parseQuoteRequestHL(text);
+      if(qp){ startQuote(qp); return; }
       var fa=faqAnswer(text);
       if(fa && !isBookingIntent(text)){
         leeSay(fa); leeSay(T[lang].menuAfterFaq); menuChips(); return;
@@ -908,6 +1128,8 @@ document.addEventListener('click', function(e){
       answers[s.key]=cleanFor(s.key, text);
       stepIdx++; setTimeout(askStep, 350); return;
     }
+
+    if(mode==='quote'){ handleQuote(text); return; }
 
     if(mode==='callback'){
       var cs=T[lang].cbSteps[cbIdx]; if(!cs) return;
@@ -970,7 +1192,7 @@ document.addEventListener('click', function(e){
     var sb=$('confirmSend'); sb.disabled=false; sb.textContent=T[lang].sendBtn;
     summaryEl.querySelectorAll('input,textarea,select').forEach(function(el){ el.disabled=false; });
     var sm=$('sentMsg'); sm.style.display='none'; sm.innerHTML='';
-    summaryEl.style.display='none'; mode='menu'; answers={}; ltsRef=null; cbAnswers={}; fareQuote=null; stepIdx=-1; cbIdx=-1; awaitingDate=null; dateCandidate=null;
+    summaryEl.style.display='none'; mode='menu'; answers={}; ltsRef=null; cbAnswers={}; fareQuote=null; qState=null; quoteArmed=false; stepIdx=-1; cbIdx=-1; awaitingDate=null; dateCandidate=null;
     leeSay(T[lang].startOverSay+' '+T[lang].greeting); menuChips();
   };
 

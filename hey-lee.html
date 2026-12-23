@@ -352,7 +352,7 @@ document.addEventListener('click', function(e){
     {k:['how do i book','how to book','how does booking','book online','pay upfront','pay before the ride','why do i have to pay','hold my driver','locks the driver','reserve my driver'], a:{en:"Booking is easy: book online at leewayrides.com, or start your request right here with me. Dispatch reviews every request and contacts you to confirm your driver and your final total. Once your ride is confirmed and paid, your driver is locked in for you — payment is what holds your driver. A request by itself is not a confirmed ride until dispatch confirms it with you.", es:"Reservar es fácil: reserve en línea en leewayrides.com o inicie su solicitud aquí conmigo. Despacho revisa cada solicitud y le contacta para confirmar su conductor y su total final. Una vez confirmado y pagado su viaje, su conductor queda apartado para usted: el pago es lo que asegura a su conductor. Una solicitud por sí sola no es un viaje confirmado hasta que despacho lo confirme con usted."}},
     {k:['quote','confirmed','reservation','is my ride booked','difference','cotización','cotizacion','confirmad','reserva es','diferencia'], a:{en:"Good question — they're different. A quote request is just you telling us the trip you need. Dispatch then reviews it, contacts you with the price, and confirms a driver. Your reservation is only confirmed once dispatch has spoken with you and confirmed it. Sending a request never locks you in, and it never guarantees a vehicle until we confirm.", es:"Buena pregunta: son cosas distintas. Una solicitud de cotización es solo usted contándonos el viaje que necesita. Despacho la revisa, le contacta con el precio y confirma un conductor. Su reserva solo queda confirmada cuando despacho ha hablado con usted. Enviar una solicitud no le compromete ni garantiza un vehículo hasta que confirmemos."}},
     {k:['formula','surge','how do you charge','how is the fare','how do you price','price calculated','fare calculated','flat rate','pricing work'], a:{en:"Our pricing is simple and published: a $5 base fare, plus $1.00 per mile and 12 cents per minute, with a $10 minimum fare and a $3 booking fee — so the minimum total is $13. There is no surge pricing, ever: your fare never goes up because it's busy. Airport trips price on the same formula. And your total is locked when dispatch confirms your ride — the price they confirm is the price you pay.", es:"Nuestros precios son simples y públicos: una tarifa base de $5, más $1.00 por milla y 12 centavos por minuto, con una tarifa mínima de $10 y una tarifa de reserva de $3; el total mínimo es $13. No hay recargos por demanda, nunca: su tarifa no sube porque haya mucha gente. Los viajes al aeropuerto usan la misma fórmula. Y su total queda fijo cuando despacho confirma su viaje: el precio confirmado es el precio que paga."}},
-    {k:['discount','promo','promotion','special','coupon','deal','25%','sale'], a:{en:"December special: 25% off airport, train station, and bus station trips booked online December 1 through 22. Book online and the discount applies to those trips — dispatch confirms your final total when they contact you.", es:"Especial de diciembre: 25% de descuento en viajes al aeropuerto, la estación de tren y la estación de autobuses reservados en línea del 1 al 22 de diciembre. Reserve en línea y el descuento aplica a esos viajes; despacho confirma su total final cuando le contacte."}},
+    {k:['discount','promo','promotion','special','coupon','deal','25%','sale'], a:{en:"We don't have a promotion running right now — our fares are the published rates, with no surge pricing, ever, and dispatch confirms your final total when they contact you.", es:"No tenemos ninguna promoción en este momento: nuestras tarifas son las tarifas publicadas, sin recargos por demanda, nunca, y despacho confirma su total final cuando le contacte."}},
     {k:['car seat','booster','child seat','kids seat','baby seat','silla de niño','silla de nino','silla para niño','asiento de niño','asiento infantil'], a:{en:"Your own child seats ride free. If you need us to provide them, Leeway-provided child seat rental is $25 per seat per trip, or $40 for both a car seat and a booster. Mention it when you book so dispatch can confirm availability before your trip.", es:"Sus propios asientos infantiles viajan gratis. Si necesita que los proporcionemos, el alquiler de asiento infantil de Leeway es $25 por asiento por viaje, o $40 por ambos, una silla de auto y un booster. Menciónelo al reservar para que despacho confirme la disponibilidad antes de su viaje."}},
     {k:['price','cost','how much','charge','rate','fare','precio','cuánto','cuanto','cuesta','cuestan','cobran','tarifa'], a:{en:"For a basic local ride — and for airport trips too — I can estimate your fare right here: just tell me where you're starting and where you're headed, and I'll price the trip with our standard fare, no surge, ever. Recurring weekly rides are quoted by dispatch as one simple arrangement — for those, dispatch gives you the exact price when they call to confirm, before you're committed to anything. There's no charge to ask.", es:"Para un viaje local básico — y también para viajes al aeropuerto — puedo estimar su tarifa aquí mismo: solo dígame dónde comienza y a dónde va, y calculo el viaje con nuestra tarifa estándar, sin recargos, nunca. Los viajes semanales recurrentes los cotiza despacho como un solo arreglo — para esos, despacho le da el precio exacto cuando le llame para confirmar, antes de que usted se comprometa. Preguntar no tiene costo."}},
     {k:['how long','drive time','long does it take','long is the drive','how far is','minutes to charlotte','time to get to','74 to','highway 74','i-85','forest city from'], a:{en:"Here are our typical drive times from Shelby, in normal conditions — typical times, not live traffic: Highway 74 to Charlotte runs about 50 to 55 minutes. Shelby to Charlotte Douglas Airport is about an hour, and on our standard formula that fare usually comes to about $70. Highway 74 west to Forest City is about 30 to 35 minutes. I-85 through Gastonia into Charlotte runs about 50 to 60 minutes. Real traffic can change any of these, so dispatch sets your pickup time with the road in mind when they call to confirm.", es:"Estos son nuestros tiempos típicos de manejo desde Shelby, en condiciones normales; son tiempos típicos, no tráfico en vivo: la autopista 74 a Charlotte toma de 50 a 55 minutos. De Shelby al aeropuerto Charlotte Douglas es aproximadamente una hora, y con nuestra fórmula estándar esa tarifa suele ser de unos $70. La autopista 74 hacia el oeste a Forest City toma de 30 a 35 minutos. La I-85 por Gastonia hasta Charlotte toma de 50 a 60 minutos. El tráfico real puede cambiar cualquiera de estos tiempos, por eso despacho fija su hora de recogida pensando en la carretera cuando le llama para confirmar."}},
@@ -383,14 +383,6 @@ document.addEventListener('click', function(e){
   var fareQuote=null; // {total, miles, minutes} once computed
   function money2(n){ return '$'+n.toFixed(2); }
   function looksAirport(a){ var t=(a||'').toLowerCase(); for(var i=0;i<AIRPORT_WORDS.length;i++){ if(t.indexOf(AIRPORT_WORDS[i])>-1) return true; } return false; }
-  // December Special (David's promo, live Nov 19, 2026; wired into Hey Lee
-  // Nov 22, 2026, mirroring fare-calculator.html): 25% off airport, train
-  // station & bus station trips BOOKED online December 1-22, 2026. No
-  // minimum, no cap. The booking date (visitor's local date) controls —
-  // not the ride date.
-  var STATION_WORDS=['amtrak','train station','rail station','railroad station','greyhound','bus station','bus terminal','bus depot','megabus','flixbus','transportation center','estación de tren','estacion de tren','estación de autobuses','estacion de autobuses'];
-  function looksLikeStationTrip(a){ var t=(a||'').toLowerCase(); if(looksAirport(t)) return true; for(var i=0;i<STATION_WORDS.length;i++){ if(t.indexOf(STATION_WORDS[i])>-1) return true; } return false; }
-  function decPromoActive(d){ var t=d||new Date(); return t>=new Date(2026,11,1,0,0,0,0) && t<=new Date(2026,11,22,23,59,59,999); }
   // ===== ADDRESS RESOLUTION — LOCAL-FIRST (Nov 22, 2026 — David's fix) =====
   // Mirrors fare-calculator.html. The old geocoder had no local bias: a
   // Shelby street that ArcGIS couldn't match fell back to Nominatim and
@@ -505,21 +497,12 @@ document.addEventListener('click', function(e){
         if(tHour!==null && tHour<5){ earlyFee=RATES.earlyPickupFee; transportation+=earlyFee; }
         var total=Math.max(transportation + RATES.bookingFee, RATES.minimumTotal);
         fareQuote={total:total, miles:r.miles, minutes:r.minutes, legs:legs, stops:stopList.length, driveFare:drive, legFare:legFare, transportation:transportation, earlyFee:earlyFee};
-        // December Special: 25% off when the booking date is Dec 1-22, 2026
-        // and the trip touches an airport, train station, or bus station.
-        var stationTrip=looksLikeStationTrip(answers.pickup) || looksLikeStationTrip(answers.destination) || stopList.some(function(s){ return looksLikeStationTrip(s); });
-        if(decPromoActive() && stationTrip){
-          fareQuote.totalBeforePromo=total;
-          fareQuote.total=Math.round(total*0.75*100)/100;
-          fareQuote.promoSavings=Math.round((fareQuote.totalBeforePromo-fareQuote.total)*100)/100;
-          fareQuote.promo=true;
-        }
       });
     }).catch(function(){ fareQuote={skip:'route'}; });
   }
   function fareFieldText(){
     if(!fareQuote) return '';
-    if(fareQuote.total) return money2(fareQuote.total)+' (estimate — '+fareQuote.miles.toFixed(1)+' mi, ~'+Math.round(fareQuote.minutes)+' min'+(fareQuote.legs===2?', round trip':'')+(fareQuote.stops?', incl. '+fareQuote.stops+' stop(s) at $15 each':'')+(fareQuote.promo?' — December Special: 25% off applied (regular fare '+money2(fareQuote.totalBeforePromo)+', saves '+money2(fareQuote.promoSavings)+')':'')+' — dispatch confirms the final total)';
+    if(fareQuote.total) return money2(fareQuote.total)+' (estimate — '+fareQuote.miles.toFixed(1)+' mi, ~'+Math.round(fareQuote.minutes)+' min'+(fareQuote.legs===2?', round trip':'')+(fareQuote.stops?', incl. '+fareQuote.stops+' stop(s) at $15 each':'')+' — dispatch confirms the final total)';
     if(fareQuote.skip==='recurring') return 'Not estimated by Hey Lee — recurring rides are quoted by dispatch as a weekly arrangement';
     return 'Not estimated by Hey Lee — dispatch will quote this trip when they call';
   }
@@ -531,9 +514,6 @@ document.addEventListener('click', function(e){
         ? ('Su tarifa estimada es '+money2(fareQuote.total)+' — eso cubre un viaje de '+fareQuote.miles.toFixed(1)+' millas, unos '+Math.round(fareQuote.minutes)+' minutos'+(fareQuote.legs===2?', ida y vuelta':'')+'. Sin recargos sorpresa: el precio que ve es el precio. Despacho confirma el total final cuando le contacte.')
         : ('Your estimated fare is '+money2(fareQuote.total)+' — that covers a '+fareQuote.miles.toFixed(1)+'-mile trip, about '+Math.round(fareQuote.minutes)+' minutes'+(fareQuote.legs===2?', round trip':'')+'. No surge pricing, ever — the fare you see is the fare. Dispatch confirms the final total when they contact you.');
       leeSay(baseTxt);
-      if(fareQuote.promo) leeSay(lang==='es'
-        ? 'Y una buena noticia: ese precio ya incluye nuestro Especial de Diciembre — 25% de descuento en viajes al aeropuerto, la estación de tren o la estación de autobuses reservados en línea del 1 al 22 de diciembre. Se ahorra '+money2(fareQuote.promoSavings)+' sobre la tarifa regular de '+money2(fareQuote.totalBeforePromo)+'.'
-        : 'And good news: that price already includes our December Special — 25% off airport, train station, and bus station trips booked online December 1 through 22. You save '+money2(fareQuote.promoSavings)+' off the regular '+money2(fareQuote.totalBeforePromo)+' fare.');
       if(early) leeSay(lang==='es'
         ? 'Esa estimación ya incluye la tarifa publicada de $20 por recogida antes de las 5:00 AM.'
         : 'That estimate already includes the published $20 early-pickup fee for a pickup before 5:00 AM.');
@@ -717,7 +697,6 @@ document.addEventListener('click', function(e){
       if(q.earlyFee) L.push('• Tarifa por recogida antes de las 5:00 AM: '+money2(q.earlyFee));
       L.push('• Transporte: '+money2(q.transportation));
       L.push('• Tarifa de reserva: '+money2(RATES.bookingFee));
-      if(q.promo) L.push('• Descuento por reservar en línea: −'+money2(q.promoSavings)+' (total antes del descuento: '+money2(q.totalBeforePromo)+')');
       L.push('Total estimado: '+money2(q.total)+(q.legs===2?' (ida y vuelta)':' (solo ida)'));
     } else {
       L.push("Here's your estimate — "+qState.pickup+' → '+qState.destination+':');
@@ -730,7 +709,6 @@ document.addEventListener('click', function(e){
       if(q.earlyFee) L.push('• Early-pickup fee (before 5:00 AM): '+money2(q.earlyFee));
       L.push('• Transportation fare: '+money2(q.transportation));
       L.push('• Booking fee: '+money2(RATES.bookingFee));
-      if(q.promo) L.push('• Online booking discount: −'+money2(q.promoSavings)+' (total before discount: '+money2(q.totalBeforePromo)+')');
       L.push('Estimated total: '+money2(q.total)+(q.legs===2?' (round trip)':' (one way)'));
     }
     leeSay(L.join('\n'));
@@ -1295,7 +1273,6 @@ document.addEventListener('click', function(e){
         fareText:$('f_fare').value,
         fareTotalCents:priced?Math.round(fareQuote.total*100):0,
         extrasCents:priced?Math.round(RATES.extraStopFee*(fareQuote.stops||0)*100):0,
-        promo:priced?!!fareQuote.promo:false,
         miles:priced?fareQuote.miles:null, minutes:priced?fareQuote.minutes:null
       }));
     }

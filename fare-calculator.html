@@ -167,6 +167,7 @@ document.addEventListener('click', function(e){
       </div>
     </div>
     <div class="row" id="returnRow" style="display:none">
+      <div><label for="returnDate">Return date</label><input id="returnDate" type="date"></div>
       <div><label for="returnTime">Return pickup time</label>
         <div style="display:flex;gap:8px">
           <input id="returnTime" type="text" inputmode="numeric" placeholder="6:00" style="flex:1">
@@ -175,7 +176,6 @@ document.addEventListener('click', function(e){
           </select>
         </div>
       </div>
-      <div></div>
     </div>
     <!-- Flight Capture (Dec 20, 2026 — David: "We need to always have those
          flight numbers"): shown only when a pickup is at an airport; the
@@ -187,6 +187,8 @@ document.addEventListener('click', function(e){
         <div><label for="flightNumber">Flight number (so your driver can track your flight)</label><input id="flightNumber" type="text" placeholder="e.g., AA1234"></div>
       </div>
       <p class="note">Flying in? Your driver watches this flight, so if it runs late, your pickup adjusts with it.</p>
+      <label class="check"><input id="flightUnknown" type="checkbox"> I don't know my flight number yet</label>
+      <p class="note" id="flightUnknownNote" style="display:none">No problem — send your booking now and we'll confirm your flight with you before pickup, so your driver still meets your actual arrival.</p>
     </div>
     <div id="returnFlightBlock" style="display:none">
       <div class="row">
@@ -194,6 +196,8 @@ document.addEventListener('click', function(e){
         <div><label for="returnFlightNumber">Return flight number (so your driver can track your flight)</label><input id="returnFlightNumber" type="text" placeholder="e.g., DL987"></div>
       </div>
       <p class="note">Your return pickup is at the airport too — same thing: your driver tracks this flight.</p>
+      <label class="check"><input id="returnFlightUnknown" type="checkbox"> I don't know my return flight number yet</label>
+      <p class="note" id="returnFlightUnknownNote" style="display:none">No problem — send your booking now and we'll confirm your return flight with you before that pickup.</p>
     </div>
     <div class="row">
       <div><label for="passengers">Passengers</label>
@@ -502,6 +506,7 @@ function goStep(n){
   document.getElementById("step"+n).classList.add("show");
   document.querySelectorAll("#stepBar div").forEach(d=>d.classList.toggle("on", +d.dataset.s===n));
   if(n===2){ const rr=document.getElementById("returnRow"); if(rr) rr.style.display=(TRIP&&TRIP.legs===2)?"":"none";
+    const rdEl=document.getElementById("returnDate"); if(rdEl && TRIP && TRIP.legs===2 && !rdEl.value) rdEl.value=document.getElementById("rideDate").value||"";
     const fb=document.getElementById("flightBlock"); if(fb) fb.style.display=(TRIP&&TRIP.pickupAirport)?"":"none";
     const rfb=document.getElementById("returnFlightBlock"); if(rfb) rfb.style.display=(TRIP&&TRIP.legs===2&&TRIP.dropoffAirport)?"":"none"; }
   window.scrollTo({top:0,behavior:"smooth"});
@@ -519,12 +524,38 @@ function goStep(n){
 //     a street number before the fare will run.
 //  3. A round trip with no return pickup time. Round trips now require one.
 function parseTime12(raw, ampm){
-  if(!ampm) return null; // AM/PM must be explicitly chosen — never assumed
-  const m=String(raw||"").trim().match(/^(\d{1,2}):(\d{2})$/);
-  if(!m) return null;
-  const h=parseInt(m[1],10), min=parseInt(m[2],10);
-  if(h<1||h>12||min>59) return null;
-  return { display: h+":"+m[2]+" "+ampm, hour24: (h%12)+(ampm==="PM"?12:0) };
+  // Liberal on purpose (Dec 23, 2026 — David approved the intake
+  // fixes; Dan reported the pickup-time box "still is not working").
+  // The old parser accepted ONLY "5:55" plus a separately chosen
+  // AM/PM — and the box used a numeric keypad, which on many phones
+  // has no colon key, so the one accepted format could not even be
+  // typed. Riders also naturally type "5:55 PM", "555", "5pm" or
+  // "17:30" and every one was rejected with an error that read like
+  // a broken box. Now: an AM/PM typed in the box wins, then the
+  // AM/PM choice beside it; digits-only and 24-hour entries are
+  // understood. What is NOT relaxed: a time with no period anywhere
+  // is still refused — dispatch must never guess AM vs PM.
+  let s=String(raw||"").trim().toLowerCase().replace(/\./g,"");
+  if(!s) return null;
+  if(/\bnoon\b/.test(s)) return { display:"12:00 PM", hour24:12, ampm:"PM" };
+  if(/\bmidnight\b/.test(s)) return { display:"12:00 AM", hour24:0, ampm:"AM" };
+  let period="";
+  const pm=s.match(/(am|pm)\s*$/); // end-anchored: "5pm" and "5:55 PM" both count; a period mid-sentence does not
+  if(pm){ period=pm[1].toUpperCase(); s=s.slice(0, pm.index).trim(); }
+  if(!period && (ampm==="AM"||ampm==="PM")) period=ampm;
+  let h=null, min=null, m;
+  if((m=s.match(/^(\d{1,2}):(\d{1,2})$/))){ h=parseInt(m[1],10); min=parseInt(m[2],10); }
+  else if((m=s.match(/^(\d{3,4})$/))){ const d=m[1]; h=parseInt(d.slice(0,d.length-2),10); min=parseInt(d.slice(-2),10); }
+  else if((m=s.match(/^(\d{1,2})$/))){ h=parseInt(m[1],10); min=0; }
+  if(h===null||min===null||min>59) return null;
+  if(h>23) return null;
+  if(h>12){ // 24-hour entry — the hour itself settles the period
+    if(period==="AM") return null; // "17:30 AM" is a contradiction, not a time
+    return { display: (h-12)+":"+String(min).padStart(2,"0")+" PM", hour24:h, ampm:"PM" };
+  }
+  if(!period) return null; // AM or PM must be known — never assumed
+  if(h<1) return null;
+  return { display: h+":"+String(min).padStart(2,"0")+" "+period, hour24: (h%12)+(period==="PM"?12:0), ampm: period };
 }
 function hasHouseNumber(addr){
   // A street number = digits followed by a street-name word ("825 W Dixon
@@ -532,6 +563,40 @@ function hasHouseNumber(addr){
   // number mid-string). A ZIP never qualifies: it is not followed by a word.
   return /(?:^|[\s,])\d{1,6}[A-Za-z]?\s+[A-Za-z]/.test(String(addr||""));
 }
+// Digits-only time entries ("555" typed on a numeric keypad with no
+// colon key — the other half of Dan's "the box is not working")
+// become "5:55" when the rider leaves the box.
+function attachTimeAssist(id){
+  const el=document.getElementById(id); if(!el) return;
+  el.addEventListener("blur", ()=>{
+    if(/[:apm]/i.test(el.value)) return;
+    const d=el.value.replace(/\D/g,"");
+    if(/^\d{3,4}$/.test(d)) el.value=d.slice(0,d.length-2)+":"+d.slice(-2);
+  });
+}
+attachTimeAssist("pickupTime"); attachTimeAssist("returnTime");
+// Flight "don't know it yet" toggles (Dec 23, 2026): checking the
+// box frees the flight-number field and tells the rider, right
+// there, that dispatch will confirm the flight before pickup.
+function attachFlightUnknown(boxId, numId, noteId){
+  const box=document.getElementById(boxId), num=document.getElementById(numId), note=document.getElementById(noteId);
+  if(!box||!num||!note) return;
+  box.addEventListener("change", ()=>{ num.disabled=box.checked; note.style.display=box.checked?"":"none"; });
+}
+attachFlightUnknown("flightUnknown","flightNumber","flightUnknownNote");
+attachFlightUnknown("returnFlightUnknown","returnFlightNumber","returnFlightUnknownNote");
+// Return DATE (Dec 23, 2026 — David approved the intake fixes): the
+// calculator used to collect only a return TIME, so the return leg
+// boarded on the outbound date — Stephanie's and Hitesh's returns
+// landed on the wrong day and dispatch fixed them by hand. The
+// return date follows the trip date until the rider picks a
+// different one, so the common same-day return needs no extra work.
+let returnDateTouched=false;
+document.getElementById("returnDate").addEventListener("change", ()=>{ returnDateTouched=true; });
+document.getElementById("rideDate").addEventListener("change", ()=>{
+  const rd=document.getElementById("returnDate");
+  if(!returnDateTouched) rd.value=document.getElementById("rideDate").value;
+});
 
 async function calculate(){
   const btn=document.getElementById("calcBtn");
@@ -609,22 +674,36 @@ function reviewBooking(){
   const pt=parseTime12(document.getElementById("pickupTime").value, document.getElementById("pickupAmpm").value);
   if(!pt){ showError("errorBox2","Please enter your pickup time (like 5:55) and choose AM or PM — dispatch needs to know which one you mean."); return; }
   const time=pt.display;
-  let returnTime="";
+  let returnTime="", returnDate="";
   if(TRIP.legs===2){
     const rt=parseTime12(document.getElementById("returnTime").value, document.getElementById("returnAmpm").value);
     if(!rt){ showError("errorBox2","This is a round trip — please add your return pickup time and choose AM or PM so dispatch can schedule your ride back."); return; }
     returnTime=rt.display;
+    // Return DATE (Dec 23, 2026): defaults to the trip date (set when
+    // step 2 opened / when the date changed); a return dated before
+    // the trip itself is a typo, not a plan — stop it here.
+    returnDate=document.getElementById("returnDate").value || date;
+    if(returnDate < date){ showError("errorBox2","Your return date is before your trip date — please check the return date so we schedule your ride back on the right day."); return; }
   }
   // Flight Capture (Dec 20, 2026): an airport pickup cannot be sent
   // without its flight number — that is the whole point of the field.
+  // Flight "don't know it yet" (Dec 23, 2026): the ONE escape valve.
+  // A rider who honestly doesn't have the number yet can say so and
+  // still book; the request lands in dispatch's review queue flagged
+  // flight_number_missing, and dispatch confirms the flight with the
+  // rider before pickup. The rule itself stands — a KNOWN flight
+  // number is still required at submit.
   const flightNumber=document.getElementById("flightNumber").value.trim();
   const airline=document.getElementById("airline").value.trim();
-  if(TRIP.pickupAirport && !flightNumber){ showError("errorBox2","We need your flight number so your driver can track your flight — it's on your boarding pass or booking email (like AA1234)."); return; }
+  const flightUnknown=document.getElementById("flightUnknown").checked;
+  if(TRIP.pickupAirport && !flightNumber && !flightUnknown){ showError("errorBox2","We need your flight number so your driver can track your flight — it's on your boarding pass or booking email (like AA1234). Don't have it yet? Check \"I don't know my flight number yet\" below the flight box and we'll confirm it with you before pickup."); return; }
   const returnFlightNumber=document.getElementById("returnFlightNumber").value.trim();
   const returnAirline=document.getElementById("returnAirline").value.trim();
-  if(TRIP.legs===2 && TRIP.dropoffAirport && !returnFlightNumber){ showError("errorBox2","Your return pickup is at the airport too — please add the return flight number so your driver can track that flight."); return; }
+  const returnFlightUnknown=document.getElementById("returnFlightUnknown").checked;
+  if(TRIP.legs===2 && TRIP.dropoffAirport && !returnFlightNumber && !returnFlightUnknown){ showError("errorBox2","Your return pickup is at the airport too — please add the return flight number so your driver can track that flight, or check \"I don't know my return flight number yet\" and we'll confirm it with you before pickup."); return; }
   TRIP.flightNumber=flightNumber; TRIP.airline=airline; TRIP.returnFlightNumber=returnFlightNumber; TRIP.returnAirline=returnAirline;
-  TRIP.date=date; TRIP.time=time; TRIP.returnTime=returnTime; TRIP.name=name; TRIP.phone=phone; TRIP.email=email;
+  TRIP.flightUnknown=flightUnknown; TRIP.returnFlightUnknown=returnFlightUnknown;
+  TRIP.date=date; TRIP.time=time; TRIP.returnTime=returnTime; TRIP.returnDate=returnDate; TRIP.name=name; TRIP.phone=phone; TRIP.email=email;
   TRIP.passengers=document.getElementById("passengers").value;
   TRIP.heard=document.getElementById("heard").value;
   TRIP.notes=document.getElementById("notes").value.trim();
@@ -638,6 +717,8 @@ function reviewBooking(){
   const emptyMi=haversineMi(SHELBY, TRIP.pickupPt);
   TRIP.flags=[];
   if(TRIP.airport) TRIP.flags.push("airport trip — priced right here on the calculator" + (TRIP.flightNumber ? "; flight " + (TRIP.airline ? TRIP.airline + " " : "") + TRIP.flightNumber + " captured on the booking" : "") + "; dispatch will confirm driver availability");
+  if(TRIP.flightUnknown) TRIP.flags.push("flight number NOT known yet — rider used the \"don't know it yet\" option; dispatch confirms the flight with the rider before pickup");
+  if(TRIP.returnFlightUnknown) TRIP.flags.push("return flight number NOT known yet — dispatch confirms it with the rider before the return pickup");
   if(emptyMi>60) TRIP.flags.push("pickup is well outside our Shelby/Western NC core — dispatch will review the empty drive to your pickup");
   if(TRIP.miles>100) TRIP.flags.push("long-distance trip (over 100 miles one-way) — dispatch confirms these personally");
   if(hour<5) TRIP.flags.push("early-morning pickup (before 5:00 AM) — the $20 early pickup fee is included");
@@ -708,9 +789,11 @@ async function sendBooking(){
   fd.append("Stop Addresses", (TRIP.stopsList&&TRIP.stopsList.length)?TRIP.stopsList.join(" | "):"None");
   fd.append("Trip Date", TRIP.date);
   fd.append("Pickup Time", TRIP.time);
-  if(TRIP.legs===2) fd.append("Return Pickup Time", TRIP.returnTime);
+  if(TRIP.legs===2){ fd.append("Return Date", TRIP.returnDate || TRIP.date); fd.append("Return Pickup Time", TRIP.returnTime); }
   if(TRIP.flightNumber) fd.append("Flight Number", (TRIP.airline ? TRIP.airline + " " : "") + TRIP.flightNumber);
+  else if(TRIP.flightUnknown) fd.append("Flight Number", "Not known yet — rider asked us to confirm the flight with them before pickup");
   if(TRIP.returnFlightNumber) fd.append("Return Flight Number", (TRIP.returnAirline ? TRIP.returnAirline + " " : "") + TRIP.returnFlightNumber);
+  else if(TRIP.returnFlightUnknown) fd.append("Return Flight Number", "Not known yet — rider asked us to confirm the return flight with them before pickup");
   fd.append("Passengers", TRIP.passengers);
   fd.append("Round Trip", TRIP.legs===2 ? "Yes" : "No");
   fd.append("Distance (miles)", TRIP.miles.toFixed(1));
@@ -741,8 +824,9 @@ async function sendBooking(){
       pickupAirport:!!TRIP.pickupAirport, dropoffAirport:!!TRIP.dropoffAirport,
       airline:TRIP.airline||"", flightNumber:TRIP.flightNumber||"",
       returnAirline:TRIP.returnAirline||"", returnFlightNumber:TRIP.returnFlightNumber||"",
+      flightUnknown:!!TRIP.flightUnknown, returnFlightUnknown:!!TRIP.returnFlightUnknown,
       pickup:TRIP.pickup, destination:TRIP.dropoff, stops:TRIP.stopsList||[],
-      date:TRIP.date, time:TRIP.time, returnTime:TRIP.returnTime||"",
+      date:TRIP.date, time:TRIP.time, returnTime:TRIP.returnTime||"", returnDate:TRIP.returnDate||"",
       roundTrip:TRIP.legs===2, passengers:String(TRIP.passengers),
       notes:TRIP.notes||"", heard:TRIP.heard||"", flags:TRIP.flags||[],
       fareTotalCents:Math.round(TRIP.total*100),
@@ -776,9 +860,11 @@ async function sendBooking(){
     let fs="";
     fs+=`<tr><td>Ride</td><td>${TRIP.pickup} → ${TRIP.dropoff}</td></tr>`;
     if(TRIP.stopsList) TRIP.stopsList.forEach((s,i)=>{ fs+=`<tr><td>Stop ${i+1}</td><td>${s}</td></tr>`; });
-    fs+=`<tr><td>When</td><td>${TRIP.date} at ${TRIP.time}${TRIP.legs===2?" · round trip · return pickup "+TRIP.returnTime:""}</td></tr>`;
+    fs+=`<tr><td>When</td><td>${TRIP.date} at ${TRIP.time}${TRIP.legs===2?" · round trip · return pickup "+(TRIP.returnDate||TRIP.date)+" at "+TRIP.returnTime:""}</td></tr>`;
     if(TRIP.flightNumber) fs+=`<tr><td>Flight</td><td>${(TRIP.airline?TRIP.airline+" ":"")+TRIP.flightNumber} — your driver tracks this flight</td></tr>`;
+    else if(TRIP.flightUnknown) fs+=`<tr><td>Flight</td><td>Not known yet — we'll confirm your flight with you before pickup</td></tr>`;
     if(TRIP.returnFlightNumber) fs+=`<tr><td>Return flight</td><td>${(TRIP.returnAirline?TRIP.returnAirline+" ":"")+TRIP.returnFlightNumber}</td></tr>`;
+    else if(TRIP.returnFlightUnknown) fs+=`<tr><td>Return flight</td><td>Not known yet — we'll confirm it with you before the return pickup</td></tr>`;
     fs+=`<tr><td>Rider</td><td>${TRIP.name} · ${TRIP.passengers} passenger(s)</td></tr>`;
     if(TRIP.email) fs+=`<tr><td>Confirmation copy</td><td>Emailed to ${TRIP.email}</td></tr>`;
     fs+=`<tr><td>Trip</td><td>${TRIP.miles.toFixed(1)} mi · about ${Math.round(TRIP.minutes)} min</td></tr>`;

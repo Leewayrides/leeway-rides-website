@@ -177,7 +177,9 @@ document.addEventListener('click', function(e){
       <div class="field"><label id="L_recurring"></label><input id="f_recurring"></div>
       <div class="field"><label id="L_name"></label><input id="f_name"></div>
       <div class="field"><label id="L_phone"></label><input id="f_phone"></div>
+      <div class="field"><label id="L_email"></label><input id="f_email" type="email"></div>
       <div class="field"><label id="L_stops"></label><input id="f_stops"></div>
+      <div class="field" id="flightField" style="display:none"><label id="L_flight"></label><input id="f_flight"></div>
       <div class="field"><label id="L_fare"></label><input id="f_fare" readonly></div>
       <input id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;top:-9999px;height:1px;width:1px;opacity:0">
       <div class="actions">
@@ -241,7 +243,8 @@ document.addEventListener('click', function(e){
       {key:'recurring', q:"Is this a recurring ride — for example, every weekday to work, or regular appointments on set days? If so, tell me the pattern. If it's one-time, just say one-time.", chips:['One-time','Weekdays','Mon / Wed / Fri']},
       {key:'name', q:"Almost done. What's your name?", chips:[]},
       {key:'phone', q:"And the best phone number for dispatch to reach you?", chips:[]},
-      {key:'stops', q:"Any stops along the way? If so, tell me the stop address — or say none.", chips:['None']}
+      {key:'stops', q:"Any stops along the way? If so, tell me the stop address — or say none.", chips:['None']},
+      {key:'flight', q:"", chips:[]}
     ],
     cbSteps:[
       {key:'cb_reason', q:"I can't change or look up an existing booking myself — dispatch has to verify it. I can have them call you back, or you can book online right now. What's this about — a cancellation, a reschedule, or a question about a booking?", chips:['Cancellation','Reschedule','Question about my booking']},
@@ -251,7 +254,18 @@ document.addEventListener('click', function(e){
     sumTitle:"📋 Review your ride request",
     sumIntro:"Fix anything that looks wrong, then send. Dispatch will contact you to confirm — sending this request does not guarantee a vehicle until we confirm.",
     sumIntroCb:"Dispatch will call you to verify your booking and help.",
-    labels:{service:"Trip type",pickup:"Pickup location",destination:"Destination",date:"Date (as you said it)",dateconfirmed:"Date (confirmed)",time:"Pickup time",passengers:"Passengers",roundtrip:"Return trip?",recurring:"Recurring schedule",name:"Your name",phone:"Your phone",stops:"Stops along the way",fare:"Estimated fare"},
+    labels:{service:"Trip type",pickup:"Pickup location",destination:"Destination",date:"Date (as you said it)",dateconfirmed:"Date (confirmed)",time:"Pickup time",passengers:"Passengers",roundtrip:"Return trip?",recurring:"Recurring schedule",name:"Your name",phone:"Your phone",email:"Email (optional)",stops:"Stops along the way",flight:"Airline + flight number",fare:"Estimated fare"},
+    phoneGate:"That doesn't look like a phone number — I need a real number dispatch can reach you at (10 digits). What's the best number?",
+    phoneRep:"We book online and dispatch contacts you to confirm — I just need the best number for dispatch to reach you. Prefer to message us? Facebook Messenger or leewayridesnow@gmail.com.",
+    cbPhoneGate:"That doesn't look like a phone number — dispatch needs a real 10-digit number to call you back. What's the best number?",
+    flightQ:"Since we're picking you up at the airport: what's your airline and flight number? Your driver tracks your flight, so your pickup meets your actual arrival. (Example: American AA1234)",
+    flightQOpt:"One more thing: if you're flying out, you're welcome to share your airline and flight number — it's optional for a drop-off. Or just say skip.",
+    flightReask:"I need the flight number itself — it's on your boarding pass or booking email, like AA1234. Or say \"I don't know it yet\" and dispatch will confirm it with you before pickup.",
+    flightUnknownOk:"No problem — I'll note that you don't know the flight number yet, and dispatch will confirm it with you before pickup.",
+    gatePhone:"Before I send: that phone number doesn't look complete — dispatch needs a real 10-digit number to reach you. I highlighted it on the summary — fix it and tap Send again. Nothing was sent, and everything you typed is still here.",
+    gatePickup:"Before I send: your pickup needs a street number (like 825 W Dixon Blvd) so your driver can find you. I highlighted it on the summary — fix it and tap Send again. Nothing was sent.",
+    gateMissing:"Before I send: a few fields still need attention — I highlighted them on the summary. Fix them and tap Send again. Nothing was sent, and everything you typed is still here.",
+    gateEmail:"Before I send: that email doesn't look right — fix it, or clear the field; your phone number is how dispatch reaches you. Nothing was sent.",
     sendBtn:"✅ Send my request", sentBtn:"✅ Request sent", overBtn:"↺ Start over", sending:"Sending…",
     dateConfirmPrefix:"Just so dispatch has it exactly right — that's ",
     dateConfirmSuffix:", correct?",
@@ -304,7 +318,8 @@ document.addEventListener('click', function(e){
       {key:'recurring', q:"¿Es un viaje recurrente — por ejemplo, al trabajo entre semana o citas regulares en días fijos? Si es así, dígame el patrón. Si es una sola vez, diga «una vez».", chips:['Una sola vez','Entre semana','Lun / Mié / Vie']},
       {key:'name', q:"Casi terminamos. ¿Cuál es su nombre?", chips:[]},
       {key:'phone', q:"¿Y el mejor número de teléfono para que despacho le contacte?", chips:[]},
-      {key:'stops', q:"¿Alguna parada en el camino? Si es así, dígame la dirección de la parada — o diga ninguna.", chips:['Ninguna']}
+      {key:'stops', q:"¿Alguna parada en el camino? Si es así, dígame la dirección de la parada — o diga ninguna.", chips:['Ninguna']},
+      {key:'flight', q:"", chips:[]}
     ],
     cbSteps:[
       {key:'cb_reason', q:"Yo no puedo cambiar ni consultar una reserva existente — despacho debe verificarla. Puedo pedir que le llamen, o puede reservar en línea ahora mismo. ¿De qué se trata: una cancelación, un cambio de horario o una pregunta sobre su reserva?", chips:['Cancelación','Cambiar horario','Pregunta sobre mi reserva']},
@@ -314,7 +329,18 @@ document.addEventListener('click', function(e){
     sumTitle:"📋 Revise su solicitud de viaje",
     sumIntro:"Corrija lo que esté mal y luego envíe. Despacho le contactará para confirmar — enviar esta solicitud no garantiza un vehículo hasta que confirmemos.",
     sumIntroCb:"Despacho le llamará para verificar su reserva y ayudarle.",
-    labels:{service:"Tipo de viaje",pickup:"Lugar de recogida",destination:"Destino",date:"Fecha (como usted la dijo)",dateconfirmed:"Fecha (confirmada)",time:"Hora de recogida",passengers:"Pasajeros",roundtrip:"¿Viaje de regreso?",recurring:"Horario recurrente",name:"Su nombre",phone:"Su teléfono",stops:"Paradas en el camino",fare:"Tarifa estimada"},
+    labels:{service:"Tipo de viaje",pickup:"Lugar de recogida",destination:"Destino",date:"Fecha (como usted la dijo)",dateconfirmed:"Fecha (confirmada)",time:"Hora de recogida",passengers:"Pasajeros",roundtrip:"¿Viaje de regreso?",recurring:"Horario recurrente",name:"Su nombre",phone:"Su teléfono",email:"Correo electrónico (opcional)",stops:"Paradas en el camino",flight:"Aerolínea + número de vuelo",fare:"Tarifa estimada"},
+    phoneGate:"Eso no parece un número de teléfono — necesito un número real al que despacho pueda contactarle (10 dígitos). ¿Cuál es el mejor número?",
+    phoneRep:"Reservamos en línea y despacho le contacta para confirmar — solo necesito el mejor número para que despacho le contacte. ¿Prefiere escribirnos? Facebook Messenger o leewayridesnow@gmail.com.",
+    cbPhoneGate:"Eso no parece un número de teléfono — despacho necesita un número real de 10 dígitos para llamarle. ¿Cuál es el mejor número?",
+    flightQ:"Como le recogemos en el aeropuerto: ¿cuál es su aerolínea y número de vuelo? Su conductor sigue su vuelo, así su recogida coincide con su llegada real. (Ejemplo: American AA1234)",
+    flightQOpt:"Una cosa más: si va a volar, puede compartir su aerolínea y número de vuelo — es opcional para una llegada al aeropuerto. O simplemente diga «omitir».",
+    flightReask:"Necesito el número de vuelo en sí — está en su pase de abordar o en el correo de su reserva, como AA1234. O diga «todavía no lo sé» y despacho lo confirmará con usted antes de la recogida.",
+    flightUnknownOk:"Sin problema — anoto que todavía no sabe el número de vuelo, y despacho lo confirmará con usted antes de la recogida.",
+    gatePhone:"Antes de enviar: ese número de teléfono no parece completo — despacho necesita un número real de 10 dígitos para contactarle. Lo marqué en el resumen — corríjalo y toque Enviar de nuevo. No se envió nada, y todo lo que escribió sigue aquí.",
+    gatePickup:"Antes de enviar: su lugar de recogida necesita un número de calle (como 825 W Dixon Blvd) para que su conductor le encuentre. Lo marqué en el resumen — corríjalo y toque Enviar de nuevo. No se envió nada.",
+    gateMissing:"Antes de enviar: algunos campos aún necesitan atención — los marqué en el resumen. Corríjalos y toque Enviar de nuevo. No se envió nada, y todo lo que escribió sigue aquí.",
+    gateEmail:"Antes de enviar: ese correo no parece válido — corríjalo o borre el campo; despacho le contacta por su número de teléfono. No se envió nada.",
     sendBtn:"✅ Enviar mi solicitud", sentBtn:"✅ Solicitud enviada", overBtn:"↺ Empezar de nuevo", sending:"Enviando…",
     dateConfirmPrefix:"Para que despacho lo tenga exacto — eso es el ",
     dateConfirmSuffix:", ¿correcto?",
@@ -965,7 +991,7 @@ document.addEventListener('click', function(e){
     $('sendText').textContent=t.send; textInput.placeholder=t.inputPh;
     $('sumTitle').textContent=t.sumTitle;
     if(summaryEl.dataset.kind!=='callback') $('sumIntro').textContent=t.sumIntro; else $('sumIntro').textContent=t.sumIntroCb;
-    ['service','pickup','destination','date','dateconfirmed','time','passengers','roundtrip','recurring','name','phone','stops','fare'].forEach(function(k){ $('L_'+k).textContent=t.labels[k]; });
+    ['service','pickup','destination','date','dateconfirmed','time','passengers','roundtrip','recurring','name','phone','email','stops','flight','fare'].forEach(function(k){ $('L_'+k).textContent=t.labels[k]; });
     $('confirmSend').textContent=t.sendBtn; $('startOver').textContent=t.overBtn;
     $('footHuman').textContent=t.footHuman; $('footProto').textContent=t.footProto;
     if(recog) recog.lang=(l==='es')?'es-US':'en-US';
@@ -980,6 +1006,60 @@ document.addEventListener('click', function(e){
     if(!st || /^(none|no|ninguna|ninguno)$/i.test(st)) return [];
     return st.split(/\s*(?:;|\band then\b|\bthen\b|\by luego\b|\bluego\b)\s*/i).map(function(x){ return x.trim(); }).filter(Boolean).slice(0,3);
   }
+  // ===== CONTACT GATE + FLIGHT STEP (Dec 23, 2026 — David approved;
+  // papered Dec 21 after Dan's LR-L6UOY1 request arrived with a
+  // sentence in the phone field, "hello" as the pickup, no email and
+  // no flight info — a lead nobody could reach). Four parts:
+  //  1. The phone step (and the callback phone step) accepts only a
+  //     real number — 10 digits, or 11 with a leading 1; spoken
+  //     digits are cleaned to digits first. Anything else gets a
+  //     straight answer and a re-ask, and the flow does NOT advance.
+  //  2. The Send button re-checks phone format, a pickup with a
+  //     house number, name, date and time; failures are highlighted
+  //     on the summary, nothing is sent, nothing typed is lost.
+  //  3. An optional email field on the summary — a second way back
+  //     to the rider if the number was mistyped (phone stays the
+  //     required contact; Rule #6000 boards on it).
+  //  4. Airport trips get an airline + flight step — required when
+  //     the PICKUP is at the airport (David's Dec 20 rule), optional
+  //     for a drop-off. A rider who honestly doesn't know the number
+  //     yet can say so: the request still sends, flagged so the LTS
+  //     intake holds it in review as flight_number_missing and
+  //     dispatch confirms the flight before pickup.
+  // No phone number is displayed anywhere in these messages.
+  var PHONE_WORDS_HL={zero:0,oh:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,cero:0,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9};
+  function cleanPhoneHL(raw){
+    var t=String(raw||'').toLowerCase().replace(/\b(zero|oh|one|two|three|four|five|six|seven|eight|nine|cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\b/g,function(w){ return ' '+PHONE_WORDS_HL[w]+' '; });
+    var d=t.replace(/\D/g,'');
+    if(d.length===11 && d.charAt(0)==='1') d=d.slice(1);
+    if(d.length!==10) return null;
+    return '('+d.slice(0,3)+') '+d.slice(3,6)+'-'+d.slice(6);
+  }
+  function hasHouseNumberHL(addr){
+    // Same rule as the fare calculator: digits followed by a
+    // street-name word. A ZIP never qualifies.
+    return /(?:^|[\s,])\d{1,6}[A-Za-z]?\s+[A-Za-z]/.test(String(addr||''));
+  }
+  function pickupAirportHL(){
+    if(looksAirport(answers.pickup)) return true;
+    if(looksAirport(answers.destination)) return false;
+    return answers.service==='Airport';
+  }
+  function airportTripHL(){ return pickupAirportHL() || looksAirport(answers.destination) || answers.service==='Airport'; }
+  function flightQuestionHL(){ return pickupAirportHL() ? T[lang].flightQ : T[lang].flightQOpt; }
+  function parseFlightAnswerHL(text){
+    var t=String(text||'').trim();
+    if(!t) return {airline:'', flightNumber:'', unknown:false, empty:true};
+    if(/(don'?t know|do not know|not yet|no s[eé]\b|no lo s[eé]|todav[ií]a no|a[uú]n no|no tengo)/i.test(t)) return {airline:'', flightNumber:'', unknown:true};
+    if(/^(skip|none|no|n\/a|omitir|ninguno)$/i.test(t)) return {airline:'', flightNumber:'', unknown:false, empty:true};
+    var m=t.match(/\b([A-Za-z]{2})\s?-?\s?(\d{1,4}[A-Za-z]?)\b/) || t.match(/\b([A-Za-z]{1,3})(\d{1,4}[A-Za-z]?)\b/);
+    var fn=m?(m[1]+m[2]).toUpperCase().replace(/\s+/g,''):'';
+    var al=m?t.replace(m[0],'').replace(/[,;]+/g,' ').replace(/\s+/g,' ').trim():'';
+    return {airline:al, flightNumber:fn, unknown:false};
+  }
+  function flagFieldHL(id){ var el=$(id); if(el){ el.style.borderColor='#ff7b7b'; el.style.boxShadow='0 0 0 2px rgba(255,90,90,.35)'; } }
+  function unflagFieldHL(id){ var el=$(id); if(el){ el.style.borderColor=''; el.style.boxShadow=''; } }
+
   // Before the summary, verify the addresses resolve locally. If one only
   // matches far away, ask the rider for the city (awaitingCity) and re-check
   // — Hey Lee never prices a far-away guess.
@@ -1016,10 +1096,16 @@ document.addEventListener('click', function(e){
     // converted into a booking request (quoteToBooking pre-fills the
     // pickup, destination, time, and round-trip answers). In the plain
     // booking flow the current step's answer is never set yet, so this
-    // loop never skips anything there.
-    while(stepIdx<T[lang].steps.length && answers[T[lang].steps[stepIdx].key]) stepIdx++;
+    // loop never skips anything there. The flight step is also skipped
+    // unless this is an airport trip (contact gate, Dec 23, 2026).
+    while(stepIdx<T[lang].steps.length){
+      var k=T[lang].steps[stepIdx].key;
+      if(answers[k] || (k==='flight' && answers.flightUnknown)){ stepIdx++; continue; }
+      if(k==='flight' && !airportTripHL()){ stepIdx++; continue; }
+      break;
+    }
     if(stepIdx>=T[lang].steps.length){ validateAddressesThenSummary(); return; }
-    var s=T[lang].steps[stepIdx]; leeSay(s.q); setChips(s.chips);
+    var s=T[lang].steps[stepIdx]; leeSay(s.key==='flight' ? flightQuestionHL() : s.q); setChips(s.chips);
   }
   function startBooking(prefillService){
     mode='booking'; answers={}; ltsRef=null; stepIdx=0;
@@ -1142,6 +1228,42 @@ document.addEventListener('click', function(e){
         else { awaitingDate='exact'; setTimeout(function(){ leeSay(T[lang].dateExactQ); setChips([]); },350); }
         return;
       }
+      if(s.key==='phone'){
+        // Contact gate (Dec 23, 2026): only a real number advances.
+        // Dan typed a sentence here and the old flow stored it as
+        // his phone number — the lead was unreachable. A request to
+        // speak to a representative gets the papered straight answer;
+        // anything else unparseable gets a plain re-ask.
+        if(isCancelIntent(text) && stepIdx>0){ leeSay(T[lang].switchToCallback); startCallback(); return; }
+        var ph=cleanPhoneHL(text);
+        if(!ph){
+          if(/(representative|speak to|talk to|human|real person|phone number|representante|hablar con|una persona|persona real)/i.test(text) || looksLikeQuestion(text)) leeSay(T[lang].phoneRep);
+          else leeSay(T[lang].phoneGate);
+          setChips([]); return;
+        }
+        answers.phone=ph; stepIdx++; setTimeout(askStep,350); return;
+      }
+      if(s.key==='flight'){
+        // Flight step (Dec 23, 2026): required when the pickup is at
+        // the airport, optional for a drop-off. "Don't know it yet"
+        // is an answer, not a dead end — it flags the request so the
+        // intake holds it for flight follow-up (flight_number_missing).
+        if(isCancelIntent(text) && stepIdx>0){ leeSay(T[lang].switchToCallback); startCallback(); return; }
+        var fu=parseFlightAnswerHL(text);
+        if(fu.unknown){
+          answers.flight=''; answers.airline=''; answers.flightNumber=''; answers.flightUnknown=true;
+          leeSay(T[lang].flightUnknownOk); stepIdx++; setTimeout(askStep,350); return;
+        }
+        if(pickupAirportHL() && !fu.flightNumber){
+          if(!answers._flightTried){ answers._flightTried=true; leeSay(T[lang].flightReask); setChips([]); return; }
+          // Second miss: never trap the rider — flag it like a
+          // don't-know and let dispatch follow up.
+          answers.flight=''; answers.airline=''; answers.flightNumber=''; answers.flightUnknown=true;
+          leeSay(T[lang].flightUnknownOk); stepIdx++; setTimeout(askStep,350); return;
+        }
+        answers.flight=text.trim(); answers.airline=fu.airline; answers.flightNumber=fu.flightNumber; answers.flightUnknown=false;
+        stepIdx++; setTimeout(askStep,350); return;
+      }
       if(['pickup','destination','name','phone','stops'].indexOf(s.key)===-1 && looksLikeQuestion(text)){
         var ans=faqAnswer(text);
         if(ans){ leeSay(ans); leeSay(T[lang].backToRide+s.q); setChips(s.chips); return; }
@@ -1156,6 +1278,14 @@ document.addEventListener('click', function(e){
 
     if(mode==='callback'){
       var cs=T[lang].cbSteps[cbIdx]; if(!cs) return;
+      if(cs.key==='cb_phone'){
+        // Same phone gate as the booking flow (papered Dec 21): a
+        // callback request with an unparseable number is a lost
+        // callback — re-ask instead of advancing.
+        var cph=cleanPhoneHL(text);
+        if(!cph){ leeSay(T[lang].cbPhoneGate); setChips([]); return; }
+        cbAnswers.cb_phone=cph; cbIdx++; setTimeout(askCb, 350); return;
+      }
       cbAnswers[cs.key]=text.trim(); cbIdx++; setTimeout(askCb, 350); return;
     }
   }
@@ -1174,7 +1304,10 @@ document.addEventListener('click', function(e){
       fill('f_date',answers.date); fill('f_dateconfirmed',answers.dateConfirmed||answers.date); fill('f_time',answers.time); fill('f_passengers',answers.passengers);
       fill('f_roundtrip',answers.roundtrip); fill('f_recurring',answers.recurring);
       fill('f_name',answers.name); fill('f_phone',answers.phone);
+      fill('f_email',answers.email||'');
       fill('f_stops',answers.stops||''); fill('f_fare',fareFieldText());
+      $('flightField').style.display=airportTripHL()?'':'none';
+      fill('f_flight', answers.flightUnknown ? (lang==='es'?'Todavía no lo sé':"I don't know it yet") : (answers.flight||''));
     });
   }
   function showCbSummary(){
@@ -1184,6 +1317,7 @@ document.addEventListener('click', function(e){
     fill('f_service','Existing booking — '+(cbAnswers.cb_reason||'Callback'));
     fill('f_pickup',''); fill('f_destination',''); fill('f_date',''); fill('f_time',''); fill('f_passengers',''); fill('f_roundtrip',''); fill('f_recurring','');
     fill('f_name',cbAnswers.cb_name); fill('f_phone',cbAnswers.cb_phone);
+    fill('f_email',''); fill('f_flight',''); $('flightField').style.display='none';
     fill('f_stops',''); fill('f_fare','');
     summaryEl.style.display='block'; statusEl.textContent=T[lang].statusDefault;
     summaryEl.scrollIntoView({behavior:'smooth'});
@@ -1213,7 +1347,7 @@ document.addEventListener('click', function(e){
   textInput.addEventListener('keydown',function(e){ if(e.key==='Enter') $('sendText').click(); });
   $('startOver').onclick=function(){
     var sb=$('confirmSend'); sb.disabled=false; sb.textContent=T[lang].sendBtn;
-    summaryEl.querySelectorAll('input,textarea,select').forEach(function(el){ el.disabled=false; });
+    summaryEl.querySelectorAll('input,textarea,select').forEach(function(el){ el.disabled=false; el.style.borderColor=''; el.style.boxShadow=''; });
     var sm=$('sentMsg'); sm.style.display='none'; sm.innerHTML='';
     summaryEl.style.display='none'; mode='menu'; answers={}; ltsRef=null; cbAnswers={}; fareQuote=null; qState=null; quoteArmed=false; stepIdx=-1; cbIdx=-1; awaitingDate=null; dateCandidate=null;
     leeSay(T[lang].startOverSay+' '+T[lang].greeting); menuChips();
@@ -1233,6 +1367,27 @@ document.addEventListener('click', function(e){
   }
   $('confirmSend').onclick=function(){
     var kind=summaryEl.dataset.kind||'booking';
+    // Send-button gate (Dec 23, 2026 — papered Dec 21): re-check the
+    // summary before anything leaves the page. The fields are
+    // editable, so a good conversational answer can still be
+    // corrupted here — and a bad one must never send. Failures are
+    // highlighted on the summary with a plain message; nothing is
+    // sent and nothing the rider typed is lost.
+    var phClean=cleanPhoneHL($('f_phone').value);
+    if(!phClean){ flagFieldHL('f_phone'); leeSay(T[lang].gatePhone); summaryEl.scrollIntoView({behavior:'smooth'}); return; }
+    unflagFieldHL('f_phone'); $('f_phone').value=phClean;
+    var emClean=$('f_email').value.trim();
+    if(emClean && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emClean)){ flagFieldHL('f_email'); leeSay(T[lang].gateEmail); summaryEl.scrollIntoView({behavior:'smooth'}); return; }
+    unflagFieldHL('f_email');
+    if(kind!=='callback'){
+      var problems=[];
+      if(!$('f_name').value.trim()){ flagFieldHL('f_name'); problems.push('name'); } else unflagFieldHL('f_name');
+      if(!$('f_dateconfirmed').value.trim()){ flagFieldHL('f_dateconfirmed'); problems.push('date'); } else unflagFieldHL('f_dateconfirmed');
+      if(!$('f_time').value.trim()){ flagFieldHL('f_time'); problems.push('time'); } else unflagFieldHL('f_time');
+      var pkv=$('f_pickup').value.trim();
+      if(!pkv || (!hasHouseNumberHL(pkv) && !looksAirport(pkv))){ flagFieldHL('f_pickup'); problems.push('pickup'); } else unflagFieldHL('f_pickup');
+      if(problems.length){ leeSay(problems.length===1 && problems[0]==='pickup' ? T[lang].gatePickup : T[lang].gateMissing); summaryEl.scrollIntoView({behavior:'smooth'}); return; }
+    }
     var langTag=(lang==='es')?' (Spanish)':'';
     var data={
       access_key:'a5f6de0a-7809-4119-b0e9-62eb6bcd4c28',
@@ -1240,13 +1395,17 @@ document.addEventListener('click', function(e){
       from_name:'Hey Lee — Leeway Rides Website Assistant',
       'Source': (kind==='callback' ? 'Hey Lee — Existing Booking Callback' : 'Hey Lee Voice Assistant')+langTag+(demoMode.checked?' (Prototype Test)':''),
       'Language': (lang==='es')?'Español':'English',
-      'Name':$('f_name').value, 'Phone':$('f_phone').value,
+      'Name':$('f_name').value, 'Phone':$('f_phone').value, 'Email':$('f_email').value,
       'Trip Type':$('f_service').value, 'Pickup Location':$('f_pickup').value,
       'Destination':$('f_destination').value, 'Date':$('f_dateconfirmed').value, 'Date (as customer said it)':$('f_date').value,
       'Pickup Time':$('f_time').value, 'Passengers':$('f_passengers').value,
       'Return Trip':$('f_roundtrip').value, 'Recurring Schedule':$('f_recurring').value,
       'Stops':$('f_stops').value, 'Estimated Fare (Hey Lee)':$('f_fare').value
     };
+    if(kind!=='callback'){
+      if($('f_flight').value) data['Airline + Flight Number']=$('f_flight').value;
+      if(answers.flightUnknown) data['Flight Number']='Not known yet — dispatch will confirm it with the rider before pickup';
+    }
     var btn=this; btn.disabled=true; btn.textContent=T[lang].sending;
     var emailSend=(function(){
       var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
@@ -1262,11 +1421,20 @@ document.addEventListener('click', function(e){
       // The estimate only rides along if the priced fields were not
       // edited on the summary screen; otherwise dispatch quotes it.
       var priced=fareQuote && fareQuote.total && $('f_pickup').value===(answers.pickup||'') && $('f_destination').value===(answers.destination||'') && $('f_roundtrip').value===(answers.roundtrip||'') && $('f_stops').value===(answers.stops||'');
+      // Flight fields ride the same structured shape the fare
+      // calculator sends (Dec 23, 2026): the summary field is the
+      // source of truth, re-parsed here so a rider's edit wins.
+      var fl2=parseFlightAnswerHL($('f_flight').value);
+      var sumPickupAirport=looksAirport($('f_pickup').value) || (!looksAirport($('f_destination').value) && /airport|aeropuerto/i.test($('f_service').value));
       sends.push(ltsBookingSend({
         source:'hey_lee', kind:'booking', clientRef:ltsRef,
         website:($('website')||{}).value||'',
-        name:$('f_name').value, phone:$('f_phone').value,
+        name:$('f_name').value, phone:$('f_phone').value, email:$('f_email').value,
         tripType:$('f_service').value, pickup:$('f_pickup').value, destination:$('f_destination').value,
+        airport:sumPickupAirport||looksAirport($('f_destination').value),
+        pickupAirport:sumPickupAirport, dropoffAirport:looksAirport($('f_destination').value),
+        airline:fl2.airline||'', flightNumber:fl2.flightNumber||'',
+        flightUnknown:(fl2.unknown || !!answers.flightUnknown) && !fl2.flightNumber,
         stopsText:$('f_stops').value, date:$('f_dateconfirmed').value, dateAsSaid:$('f_date').value,
         time:$('f_time').value, roundTrip:$('f_roundtrip').value, recurring:$('f_recurring').value,
         passengers:$('f_passengers').value, language:(lang==='es')?'Español':'English',

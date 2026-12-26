@@ -1,4 +1,4 @@
-/* Leeway Rides service worker — leeway-sw-v3
+/* Leeway Rides service worker — leeway-sw-v4
    Strategy:
    - HTML / navigations: NETWORK-FIRST. Booking, fare calculator and Hey Lee
      pages are always fetched fresh; the cache is only an offline fallback,
@@ -7,7 +7,7 @@
      background refresh (stale-while-revalidate).
    - Cross-origin requests (Web3Forms, Square, Google) are never intercepted.
 */
-var CACHE_NAME = 'leeway-sw-v3';
+var CACHE_NAME = 'leeway-sw-v4';
 var PRECACHE = [
   '/7689.png',
   '/icon-192.png',

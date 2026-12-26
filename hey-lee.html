@@ -191,9 +191,10 @@ document.addEventListener('click', function(e){
   </div>
 
   <footer>
-    <span id="footHuman">Prefer a human? Book online — dispatch confirms every ride personally.</span><br>
+    <span id="footHuman">Prefer a human? Call us at (704) 967-5429 — or book online; dispatch confirms every ride personally.</span><br>
     Leeway Rides · LTS Connect Network Inc. · <a href="https://www.leewayrides.com">www.leewayrides.com</a><br>
     Email us: <a href="mailto:leewayridesnow@gmail.com">leewayridesnow@gmail.com</a><br>
+    Call us: <a href="tel:+17049675429">(704) 967-5429</a><br>
     <span id="footProto">Requests are not confirmed reservations — dispatch will contact you to confirm your ride.</span>
   </footer>
 </div>
@@ -256,7 +257,7 @@ document.addEventListener('click', function(e){
     sumIntroCb:"Dispatch will call you to verify your booking and help.",
     labels:{service:"Trip type",pickup:"Pickup location",destination:"Destination",date:"Date (as you said it)",dateconfirmed:"Date (confirmed)",time:"Pickup time",passengers:"Passengers",roundtrip:"Return trip?",recurring:"Recurring schedule",name:"Your name",phone:"Your phone",email:"Email (optional)",stops:"Stops along the way",flight:"Airline + flight number",fare:"Estimated fare"},
     phoneGate:"That doesn't look like a phone number — I need a real number dispatch can reach you at (10 digits). What's the best number?",
-    phoneRep:"We book online and dispatch contacts you to confirm — I just need the best number for dispatch to reach you. Prefer to message us? Facebook Messenger or leewayridesnow@gmail.com.",
+    phoneRep:"We book online and dispatch contacts you to confirm — I just need the best number for dispatch to reach you. Prefer to talk to a person? You can call us at (704) 967-5429. You can also message us on Facebook Messenger or email leewayridesnow@gmail.com.",
     cbPhoneGate:"That doesn't look like a phone number — dispatch needs a real 10-digit number to call you back. What's the best number?",
     flightQ:"Since we're picking you up at the airport: what's your airline and flight number? Your driver tracks your flight, so your pickup meets your actual arrival. (Example: American AA1234)",
     flightQOpt:"One more thing: if you're flying out, you're welcome to share your airline and flight number — it's optional for a drop-off. Or just say skip.",
@@ -279,7 +280,7 @@ document.addEventListener('click', function(e){
     sentFail:"⚠️ Something went wrong sending that. Please try again in a moment — or book online at leewayrides.com and we will take care of you right away.",
     startOverSay:"No problem — starting fresh.",
     switched:"Switching to English.",
-    footHuman:"Prefer a human? Book online — dispatch confirms every ride personally.", footProto:"Requests are not confirmed reservations — dispatch will contact you to confirm your ride."
+    footHuman:"Prefer a human? Call us at (704) 967-5429 — or book online; dispatch confirms every ride personally.", footProto:"Requests are not confirmed reservations — dispatch will contact you to confirm your ride."
   },
   es:{
     greeting:"¡Hola! Bienvenido a Leeway Rides. Soy Hey Lee, su asistente virtual de transporte. ¿En qué puedo ayudarle hoy?",
@@ -331,7 +332,7 @@ document.addEventListener('click', function(e){
     sumIntroCb:"Despacho le llamará para verificar su reserva y ayudarle.",
     labels:{service:"Tipo de viaje",pickup:"Lugar de recogida",destination:"Destino",date:"Fecha (como usted la dijo)",dateconfirmed:"Fecha (confirmada)",time:"Hora de recogida",passengers:"Pasajeros",roundtrip:"¿Viaje de regreso?",recurring:"Horario recurrente",name:"Su nombre",phone:"Su teléfono",email:"Correo electrónico (opcional)",stops:"Paradas en el camino",flight:"Aerolínea + número de vuelo",fare:"Tarifa estimada"},
     phoneGate:"Eso no parece un número de teléfono — necesito un número real al que despacho pueda contactarle (10 dígitos). ¿Cuál es el mejor número?",
-    phoneRep:"Reservamos en línea y despacho le contacta para confirmar — solo necesito el mejor número para que despacho le contacte. ¿Prefiere escribirnos? Facebook Messenger o leewayridesnow@gmail.com.",
+    phoneRep:"Reservamos en línea y despacho le contacta para confirmar — solo necesito el mejor número para que despacho le contacte. ¿Prefiere hablar con una persona? Puede llamarnos al (704) 967-5429. También puede escribirnos por Facebook Messenger o a leewayridesnow@gmail.com.",
     cbPhoneGate:"Eso no parece un número de teléfono — despacho necesita un número real de 10 dígitos para llamarle. ¿Cuál es el mejor número?",
     flightQ:"Como le recogemos en el aeropuerto: ¿cuál es su aerolínea y número de vuelo? Su conductor sigue su vuelo, así su recogida coincide con su llegada real. (Ejemplo: American AA1234)",
     flightQOpt:"Una cosa más: si va a volar, puede compartir su aerolínea y número de vuelo — es opcional para una llegada al aeropuerto. O simplemente diga «omitir».",
@@ -354,7 +355,7 @@ document.addEventListener('click', function(e){
     sentFail:"⚠️ Algo salió mal al enviar. Inténtelo de nuevo en un momento — o reserve en línea en leewayrides.com y le atendemos enseguida.",
     startOverSay:"Sin problema — empezamos de nuevo.",
     switched:"Cambiamos a español.",
-    footHuman:"¿Prefiere una persona? Reserve en línea — despacho confirma cada viaje personalmente.", footProto:"Las solicitudes no son reservaciones confirmadas — despacho le contactará para confirmar su viaje."
+    footHuman:"¿Prefiere una persona? Llámenos al (704) 967-5429 — o reserve en línea; despacho confirma cada viaje personalmente.", footProto:"Las solicitudes no son reservaciones confirmadas — despacho le contactará para confirmar su viaje."
   }};
 
   var FAQ=[
@@ -391,7 +392,8 @@ document.addEventListener('click', function(e){
     {k:['hours','open','when are you','24','horario','hora','abierto','abren'], a:{en:"You can send a request any time. All trips are pre-scheduled — including early-morning airport and work pickups — and dispatch confirms every reservation personally.", es:"Puede enviar una solicitud en cualquier momento. Todos los viajes se programan con anticipación — incluidas recogidas temprano para el aeropuerto y el trabajo — y despacho confirma cada reserva personalmente."}},
     {k:['pay','payment','cash','card','pago','pagar','efectivo','tarjeta'], a:{en:"Dispatch will go over payment options with you when they call to confirm your ride, before your trip. I don't take payments here.", es:"Despacho le explicará las opciones de pago cuando le llame para confirmar su viaje, antes del viaje. Yo no recibo pagos aquí."}},
     {k:['driver','drive for','hiring','work for you','conductor','conducir','empleo de conductor'], a:{en:"We're always glad to meet dependable local drivers. Start a request here and dispatch will walk you through how driving with Leeway works.", es:"Siempre nos alegra conocer conductores locales confiables. Inicie una solicitud aquí y le explicarán cómo conducir con Leeway."}},
-    {k:['human','real person','someone','call me','humano','persona real','una persona'], a:{en:"You can book online any time — tap the Get Your Fare button below, and dispatch confirms every ride personally. I'm happy to keep helping here, too.", es:"Puede reservar en línea en cualquier momento: toque el botón de abajo, y despacho confirma cada viaje personalmente. Con gusto sigo ayudándole aquí también."}}
+    {k:['phone number','your number','can i call','call you','call leeway','telephone number','número de teléfono','numero de telefono','su número','su numero','puedo llamar','llamarles'], a:{en:"Yes — you can call Leeway Rides at (704) 967-5429 to book by phone or ask a question. Booking online is still the fastest way to get your fare and lock in your ride, and dispatch confirms every booking personally. You can also message us on Facebook Messenger or email leewayridesnow@gmail.com.", es:"Sí — puede llamar a Leeway Rides al (704) 967-5429 para reservar por teléfono o hacer una pregunta. Reservar en línea sigue siendo la forma más rápida de obtener su tarifa y asegurar su viaje, y despacho confirma cada reserva personalmente. También puede escribirnos por Facebook Messenger o al correo leewayridesnow@gmail.com."}},
+    {k:['human','real person','someone','call me','humano','persona real','una persona'], a:{en:"You can book online any time — tap the Get Your Fare button below, and dispatch confirms every ride personally. Prefer to talk to a person? Call us at (704) 967-5429. I'm happy to keep helping here, too.", es:"Puede reservar en línea en cualquier momento: toque el botón de abajo, y despacho confirma cada viaje personalmente. ¿Prefiere hablar con una persona? Llámenos al (704) 967-5429. Con gusto sigo ayudándole aquí también."}}
   ];
 
   // ===== FARE ESTIMATES (added Nov 7, 2026 — David's request) =====
@@ -1026,7 +1028,9 @@ document.addEventListener('click', function(e){
   //     yet can say so: the request still sends, flagged so the LTS
   //     intake holds it in review as flight_number_missing and
   //     dispatch confirms the flight before pickup.
-  // No phone number is displayed anywhere in these messages.
+  // Dec 26, 2026: David ruled our own number, (704) 967-5429, is
+  // public — Hey Lee may share it (see the phone FAQ + phoneRep).
+  // This gate is only about the VISITOR's number being real.
   var PHONE_WORDS_HL={zero:0,oh:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,cero:0,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9};
   function cleanPhoneHL(raw){
     var t=String(raw||'').toLowerCase().replace(/\b(zero|oh|one|two|three|four|five|six|seven|eight|nine|cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\b/g,function(w){ return ' '+PHONE_WORDS_HL[w]+' '; });

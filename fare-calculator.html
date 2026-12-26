@@ -103,6 +103,9 @@ document.addEventListener('click', function(e){
     <p>It's a Family Affair — get your fare and book a basic or airport ride.</p>
     <p style="font-size:13px;color:#6b5b82;">✔ Fare locked at booking &nbsp;·&nbsp; ✔ No surge pricing, ever &nbsp;·&nbsp; ✔ Dispatch confirms every trip before you ride</p>
   </header>
+  <div class="promo-banner" style="background:linear-gradient(135deg,#f3ad21 0%,#ffcf68 50%,#c48206 100%);color:#21061a;text-align:center;padding:13px 5%;font-weight:700;font-size:1.02rem;border-radius:10px;margin-top:14px;">
+        🎉 Don't Drink &amp; Drive — 5% OFF rides taken Dec 31, 2026 &amp; Jan 1, 2027, booked online! Enter your ride date on the next step and the discount applies at review. &nbsp;<span style="font-weight:800;">Driver confirmed · Price locked · No surge</span>
+    </div>
 
   <div class="steps" id="stepBar">
     <div data-s="1" class="on">1 · Fare</div>
@@ -328,10 +331,31 @@ async function checkRideStatus(name, totalStr, box, trip){
   }
 }
 function looksLikeAirport(a){ a=a.toLowerCase(); return AIRPORT_WORDS.some(w=>a.includes(w)); }
+// Don't Drink & Drive — New Year's Campaign (David's campaign, directed Dec 25, 2026; launched Dec 26, 2026):
+// 5% off rides TAKEN on Dec 31, 2026 or Jan 1, 2027, booked online.
+// The trip date (outbound date, or return date on a round trip) controls — not the booking date.
+function nyPromoDate(dateStr){ return dateStr === "2026-12-31" || dateStr === "2027-01-01"; }
+function nyPromoEligible(trip){
+  if(!trip) return false;
+  if(nyPromoDate(trip.date)) return true;
+  if(trip.legs === 2 && nyPromoDate(trip.returnDate || trip.date)) return true;
+  return false;
+}
+function applyNyPromo(trip){
+  // (Re)computes the total from transportation + booking fee, then applies the
+  // New Year's 5% promo when the trip qualifies. Safe to call again after the
+  // early-pickup fee adjusts transportation in reviewBooking().
+  trip.totalBeforePromo = Math.max(trip.transportation + RATES.bookingFee, RATES.minimumTotal);
+  if(trip.promo){
+    trip.total = Math.round(trip.totalBeforePromo * 0.95 * 100) / 100;
+    trip.promoSavings = Math.round((trip.totalBeforePromo - trip.total) * 100) / 100;
+  } else {
+    trip.total = trip.totalBeforePromo;
+    trip.promoSavings = 0;
+  }
+}
 function computeTotal(trip){
-  // (Re)computes the total from transportation + booking fee. Safe to call
-  // again after the early-pickup fee adjusts transportation in reviewBooking().
-  trip.total = Math.max(trip.transportation + RATES.bookingFee, RATES.minimumTotal);
+  applyNyPromo(trip);
 }
 function haversineMi(a,b){ const R=3958.8, dLa=(b.lat-a.lat)*Math.PI/180, dLo=(b.lon-a.lon)*Math.PI/180;
   const h=Math.sin(dLa/2)**2 + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLo/2)**2;
@@ -638,7 +662,7 @@ async function calculate(){
     const bagsFee=RATES.extraBagFee*+document.getElementById("extraBags").value;
     const overFee=RATES.oversizedFee*+document.getElementById("oversized").value;
     TRIP={ pickup, dropoff, airport: isAirport, pickupAirport: looksLikeAirport(pickup), dropoffAirport: looksLikeAirport(dropoff), stopsList: stopTexts, pickupPt:a, miles:r.miles, minutes:r.minutes, legs, legFare,
-      stopsFee, bagsFee, overFee, earlyFee:0,
+      stopsFee, bagsFee, overFee, earlyFee:0, promo:false,
       transportation: legFare*legs + stopsFee + bagsFee + overFee };
     let rows="";
     rows+=`<tr><td>Base fare</td><td>${money(RATES.baseFare)} / leg</td></tr>`;
@@ -653,6 +677,10 @@ async function calculate(){
     computeTotal(TRIP);
     rows+=`<tr><td>Transportation fare</td><td>${money(TRIP.transportation)}</td></tr>`;
     rows+=`<tr><td>Booking fee</td><td>${money(RATES.bookingFee)}</td></tr>`;
+    if(TRIP.promo){
+      rows+=`<tr><td>Fare before New Year's promo</td><td>${money(TRIP.totalBeforePromo)}</td></tr>`;
+      rows+=`<tr><td>🎉 Don't Drink &amp; Drive: 5% off applied</td><td>−${money(TRIP.promoSavings)}</td></tr>`;
+    }
     rows+=`<tr class="total-row"><td>Total</td><td>${money(TRIP.total)}</td></tr>`;
     document.getElementById("breakdown").innerHTML=rows;
     document.getElementById("totalOut").textContent=money(TRIP.total);
@@ -707,15 +735,19 @@ function reviewBooking(){
   TRIP.passengers=document.getElementById("passengers").value;
   TRIP.heard=document.getElementById("heard").value;
   TRIP.notes=document.getElementById("notes").value.trim();
+  // New Year's promo: trip date controls (Dec 31, 2026 or Jan 1, 2027)
+  TRIP.promo = nyPromoEligible(TRIP);
+  computeTotal(TRIP);
   // Early pickup fee if before 5:00 AM (added per affected leg — outbound here)
   const hour=pt.hour24;
   if(hour<5 && TRIP.earlyFee===0){
     TRIP.earlyFee=RATES.earlyPickupFee; TRIP.transportation+=RATES.earlyPickupFee;
-    computeTotal(TRIP); // recompute total after the early-pickup fee adjustment
+    computeTotal(TRIP); // recompute total (New Year's promo re-applies on the adjusted fare)
   }
   // Review flags: long empty pickup (pickup far from service core) or very long trip
   const emptyMi=haversineMi(SHELBY, TRIP.pickupPt);
   TRIP.flags=[];
+  if(TRIP.promo) TRIP.flags.push("New Year's Don't Drink & Drive promo applied — 5% off: regular total " + money(TRIP.totalBeforePromo) + ", rider pays promo total " + money(TRIP.total));
   if(TRIP.airport) TRIP.flags.push("airport trip — priced right here on the calculator" + (TRIP.flightNumber ? "; flight " + (TRIP.airline ? TRIP.airline + " " : "") + TRIP.flightNumber + " captured on the booking" : "") + "; dispatch will confirm driver availability");
   if(TRIP.flightUnknown) TRIP.flags.push("flight number NOT known yet — rider used the \"don't know it yet\" option; dispatch confirms the flight with the rider before pickup");
   if(TRIP.returnFlightUnknown) TRIP.flags.push("return flight number NOT known yet — dispatch confirms it with the rider before the return pickup");
@@ -746,6 +778,10 @@ function reviewBooking(){
   let ps="";
   ps+=`<tr><td>Transportation fare</td><td>${money(TRIP.transportation)}</td></tr>`;
   ps+=`<tr><td>Booking fee</td><td>${money(RATES.bookingFee)}</td></tr>`;
+  if(TRIP.promo){
+    ps+=`<tr><td>Fare before New Year's promo</td><td>${money(TRIP.totalBeforePromo)}</td></tr>`;
+    ps+=`<tr><td>🎉 Don't Drink &amp; Drive: 5% off applied</td><td>−${money(TRIP.promoSavings)}</td></tr>`;
+  }
   ps+=`<tr class="total-row"><td>Total</td><td>${money(TRIP.total)}</td></tr>`;
   document.getElementById("paySummary").innerHTML=ps;
   goStep(3);
@@ -801,6 +837,7 @@ async function sendBooking(){
   fd.append("Transportation Fare", money(TRIP.transportation));
   fd.append("Booking Fee", money(RATES.bookingFee));
   fd.append("Total", money(TRIP.total));
+  fd.append("New Year's Promo", TRIP.promo ? ("APPLIED — 5% off Don't Drink & Drive ride taken Dec 31, 2026 / Jan 1, 2027 booked online. Regular total " + money(TRIP.totalBeforePromo) + " -> promo total " + money(TRIP.total) + " (rider saved " + money(TRIP.promoSavings) + ")") : "Not applied");
   fd.append("Payment", SQUARE_PAY_LINK ? ("UPFRONT — customer was shown the Square pay link for " + money(TRIP.total) + " on the confirmation screen. Match the incoming Square payment by customer name + an amount at or just above the fare total (the customer may add a tip on Square's screen — the fare portion is " + money(TRIP.total) + ", ref " + ref + ") before confirming the ride. If we can't cover the ride, refund in full in the Square app.") : "Not collected on the site — dispatch sends the Square payment link after confirming (interim flow).");
   fd.append("Dispatch Flags", TRIP.flags.length ? TRIP.flags.join("; ") : "None");
   fd.append("How Did You Hear About Us?", TRIP.heard || "Not stated");
@@ -831,7 +868,7 @@ async function sendBooking(){
       notes:TRIP.notes||"", heard:TRIP.heard||"", flags:TRIP.flags||[],
       fareTotalCents:Math.round(TRIP.total*100),
       extrasCents:Math.round(((TRIP.stopsFee||0)+(TRIP.bagsFee||0)+(TRIP.overFee||0)+(TRIP.earlyFee||0))*100),
-      miles:TRIP.miles, minutes:TRIP.minutes
+      promo:!!TRIP.promo, miles:TRIP.miles, minutes:TRIP.minutes
     });
     const settled=await Promise.allSettled([emailSend,ltsSend]);
     if(!settled.some(x=>x.status==="fulfilled")) throw new Error("submit failed");
@@ -870,6 +907,10 @@ async function sendBooking(){
     fs+=`<tr><td>Trip</td><td>${TRIP.miles.toFixed(1)} mi · about ${Math.round(TRIP.minutes)} min</td></tr>`;
     fs+=`<tr><td>Transportation fare</td><td>${money(TRIP.transportation)}</td></tr>`;
     fs+=`<tr><td>Booking fee</td><td>${money(RATES.bookingFee)}</td></tr>`;
+    if(TRIP.promo){
+      fs+=`<tr><td>Fare before New Year's promo</td><td>${money(TRIP.totalBeforePromo)}</td></tr>`;
+      fs+=`<tr><td>🎉 Don't Drink &amp; Drive: 5% off applied</td><td>−${money(TRIP.promoSavings)}</td></tr>`;
+    }
     fs+=`<tr class="total-row"><td>Total</td><td>${money(TRIP.total)}</td></tr>`;
     if(SQUARE_PAY_LINK) fs+=`<tr><td>Payment</td><td>Pay online now — Square button above</td></tr>`;
     fs+=`<tr><td>Status</td><td>REQUESTED — dispatch confirming</td></tr>`;

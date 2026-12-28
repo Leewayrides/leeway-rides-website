@@ -826,6 +826,20 @@ document.addEventListener('click', function(e){
      goes to dispatch so a human can call back fast. Only what they
      typed; the server waits a finish window and a completed booking
      suppresses the lead. Demo mode and callback flow never capture. */
+
+  /* Partner referral attribution (Lead Machine Step 2, Dec 28,
+     2026): first-touch code from the partner landing page, kept in
+     session storage — code only, never rider information. */
+  function partnerCodeHL(){
+    try {
+      var q=new URLSearchParams(location.search).get('p')||'';
+      q=q.toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,24);
+      if(q.length>=3 && !sessionStorage.getItem('lts_partner_code')){
+        sessionStorage.setItem('lts_partner_code',q);
+      }
+      return sessionStorage.getItem('lts_partner_code')||'';
+    } catch(e){ return ''; }
+  }
   var hrLastActivity=Date.now(), hrLastSent='', hrCompleted=false;
   function hrDraftHL(){
     if(hrCompleted || (demoMode && demoMode.checked)) return null;
@@ -847,7 +861,8 @@ document.addEventListener('click', function(e){
       passengers:val('f_passengers', answers.passengers),
       language:(lang==='es')?'Español':'English',
       fareText:sum ? $('f_fare').value : '',
-      fareTotalCents:(typeof fareQuote!=='undefined' && fareQuote && fareQuote.total) ? Math.round(fareQuote.total*100) : 0
+      fareTotalCents:(typeof fareQuote!=='undefined' && fareQuote && fareQuote.total) ? Math.round(fareQuote.total*100) : 0,
+      partnerCode:partnerCodeHL()
     };
   }
   function hrSendHL(useBeacon){
@@ -1514,6 +1529,7 @@ document.addEventListener('click', function(e){
         passengers:$('f_passengers').value, language:(lang==='es')?'Español':'English',
         fareText:$('f_fare').value,
         fareTotalCents:priced?Math.round(fareQuote.total*100):0,
+        partnerCode:partnerCodeHL(),
         extrasCents:priced?Math.round(RATES.extraStopFee*(fareQuote.stops||0)*100):0,
         miles:priced?fareQuote.miles:null, minutes:priced?fareQuote.minutes:null
       }));

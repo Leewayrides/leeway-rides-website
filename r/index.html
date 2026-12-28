@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Book a Ride | Leeway Rides</title>
+<meta name="description" content="Book pre-scheduled transportation with Leeway Rides — airport, medical, work and personal trips in Shelby, Kings Mountain, Gastonia and Western NC. Dispatch confirms every booking.">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:Arial, Helvetica, sans-serif; }
+  body { background:#150310; color:#fff; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+  .card { max-width:520px; width:100%; text-align:center; }
+  h1 { font-size:2rem; margin-bottom:10px; }
+  h1 span { color:#f3ad21; }
+  p { color:#e8dff0; line-height:1.6; margin-bottom:14px; }
+  .btn { display:block; background:#f3ad21; color:#1b022b; font-weight:800; font-size:1.1rem;
+         padding:16px 20px; border-radius:12px; text-decoration:none; margin:12px 0; }
+  .btn.secondary { background:transparent; color:#ffcf68; border:2px solid #f3ad21; }
+  .small { font-size:.9rem; color:#cbb8dd; }
+  a.call { color:#ffcf68; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Leeway <span>Rides</span></h1>
+  <p>Need a ride? Book pre-scheduled transportation — airport trips, medical appointments, work rides, and personal trips across Shelby, Kings Mountain, Gastonia, and Western NC.</p>
+  <a class="btn" href="/hey-lee.html">Book with Hey Lee →</a>
+  <a class="btn secondary" href="/fare-calculator.html">Get my fare &amp; book →</a>
+  <p>Prefer to talk to a person? Call <a class="call" href="tel:+17049675429">(704) 967-5429</a>.</p>
+  <p class="small">Pre-scheduled rides · Dispatch confirms every booking · Ambulatory service (no wheelchair-accessible vans) · Flat fare, no surge pricing</p>
+</div>
+<script>
+/* Partner referral landing (Operation Lead Machine Step 2,
+   Dec 28, 2026 — David approved): a partner's QR code / link lands
+   here with ?p=CODE. The code — and only the code, no rider
+   information — is kept in session storage (first-touch: a later
+   different code in the same session does not overwrite it) so the
+   booking flow can attribute the ride to the referring business.
+   A first-party scan ping counts activity; it stores no IP or
+   device identity. */
+(function(){
+  try {
+    var code = new URLSearchParams(location.search).get('p') || '';
+    code = code.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24);
+    if (code.length >= 3) {
+      if (!sessionStorage.getItem('lts_partner_code')) {
+        sessionStorage.setItem('lts_partner_code', code);
+      }
+      fetch('https://app.ltsfamily.com/api/public/partner-scan/leeway-rides', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ partnerCode: code }), keepalive: true
+      }).catch(function(){});
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

@@ -796,6 +796,20 @@ function reviewBooking(){
 // partial draft goes to dispatch for a fast callback. Only typed
 // fields; the server waits a finish window and a completed booking
 // suppresses the lead, so finishing riders never get the call.
+
+// Partner referral attribution (Lead Machine Step 2, Dec 28, 2026):
+// first-touch code from the partner landing page, session storage
+// only — the code, never rider information.
+function partnerCode(){
+  try {
+    const q=(new URLSearchParams(location.search).get("p")||"")
+      .toUpperCase().replace(/[^A-Z0-9-]/g,"").slice(0,24);
+    if(q.length>=3 && !sessionStorage.getItem("lts_partner_code")){
+      sessionStorage.setItem("lts_partner_code",q);
+    }
+    return sessionStorage.getItem("lts_partner_code")||"";
+  } catch(e){ return ""; }
+}
 let hrDraftRef=null, hrLastActivity=Date.now(), hrLastSent="", hrCompleted=false;
 function hrDraft(){
   if(hrCompleted) return null;
@@ -817,7 +831,8 @@ function hrDraft(){
     date:v("rideDate"), time:timeRaw?(timeRaw+(ampm?" "+ampm:"")):"",
     passengers:v("passengers"),
     fareText:(TRIP&&TRIP.total)?("$"+TRIP.total.toFixed(2)):"",
-    fareTotalCents:(TRIP&&TRIP.total)?Math.round(TRIP.total*100):0
+    fareTotalCents:(TRIP&&TRIP.total)?Math.round(TRIP.total*100):0,
+    partnerCode:partnerCode()
   };
 }
 function hrSend(useBeacon){
@@ -922,6 +937,7 @@ async function sendBooking(){
       roundTrip:TRIP.legs===2, passengers:String(TRIP.passengers),
       notes:TRIP.notes||"", heard:TRIP.heard||"", flags:TRIP.flags||[],
       fareTotalCents:Math.round(TRIP.total*100),
+      partnerCode:partnerCode(),
       extrasCents:Math.round(((TRIP.stopsFee||0)+(TRIP.bagsFee||0)+(TRIP.overFee||0)+(TRIP.earlyFee||0))*100),
       promo:!!TRIP.promo, miles:TRIP.miles, minutes:TRIP.minutes
     });

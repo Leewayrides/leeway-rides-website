@@ -806,6 +806,19 @@ document.addEventListener('click', function(e){
       .catch(function(){ leeSay(S.cant); menuChips(); });
   }
 
+  /* Hey Lee gap capture (Dec 28, 2026 — Phase 2 Design 1, David
+     approved): when this page's canned brain hits its honest-unknown
+     fallback, the question is reported fire-and-forget to the LTS
+     backend so the gap becomes a staged lesson instead of being
+     lost. The backend scrubs it before storage (no names, phones,
+     addresses or refs) and keeps only brain + role class — no
+     identity. Failure is silent: learning never interrupts helping. */
+  function reportGapHL(text){
+    try{
+      fetch('https://app.ltsfamily.com/api/heylee/public-gap',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:String(text||'').slice(0,500), lang:lang}),keepalive:true}).catch(function(){});
+    }catch(e){}
+  }
+
   function faqAnswer(text){
     var t=' '+text.toLowerCase()+' ';
     for(var i=0;i<FAQ.length;i++){ for(var j=0;j<FAQ[i].k.length;j++){ if(t.indexOf(FAQ[i].k[j])>-1){ if(FAQ[i].k[j]==='how much') quoteArmed=true; return FAQ[i].a[lang]; } } }
@@ -1201,6 +1214,7 @@ document.addEventListener('click', function(e){
         startBooking(svc); return;
       }
       if(fa){ leeSay(fa); leeSay(T[lang].menuAfterFaqBook); menuChips(); return; }
+      reportGapHL(text);
       leeSay(T[lang].menuUnknown); menuChips(); return;
     }
 
@@ -1271,6 +1285,7 @@ document.addEventListener('click', function(e){
       if(['pickup','destination','name','phone','stops'].indexOf(s.key)===-1 && looksLikeQuestion(text)){
         var ans=faqAnswer(text);
         if(ans){ leeSay(ans); leeSay(T[lang].backToRide+s.q); setChips(s.chips); return; }
+        reportGapHL(text);
         leeSay(T[lang].midFlowUnknown+s.q); setChips(s.chips); return;
       }
       if(isCancelIntent(text) && stepIdx>0){ leeSay(T[lang].switchToCallback); startCallback(); return; }

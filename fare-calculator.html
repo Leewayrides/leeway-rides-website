@@ -211,6 +211,7 @@ document.addEventListener('click', function(e){
     <input id="riderName" type="text" placeholder="Who are we picking up?">
     <label for="riderEmail">Email for your confirmation (optional)</label>
     <input id="riderEmail" type="email" placeholder="you@example.com — your booking confirmation goes here">
+    <p class="note">If you enter your contact details but don't finish your booking, dispatch may follow up using the details you entered so we can help you complete your ride.</p>
     <label for="heard">How did you hear about us? (optional)</label>
     <select id="heard">
       <option value="">Select one</option><option>Google</option><option>Facebook</option>
@@ -789,6 +790,58 @@ function reviewBooking(){
   goStep(3);
 }
 
+// ===== ABANDONED-BOOKING HAND-RAISER (Dec 28, 2026 — David approved) =====
+// If a visitor enters contact details (step 2 note says dispatch may
+// follow up) and then goes quiet or leaves without sending, the
+// partial draft goes to dispatch for a fast callback. Only typed
+// fields; the server waits a finish window and a completed booking
+// suppresses the lead, so finishing riders never get the call.
+let hrDraftRef=null, hrLastActivity=Date.now(), hrLastSent="", hrCompleted=false;
+function hrDraft(){
+  if(hrCompleted) return null;
+  const v=id=>{ const el=document.getElementById(id); return el?el.value.trim():""; };
+  const phone=v("phone"), email=v("riderEmail");
+  const digits=phone.replace(/\D/g,"");
+  const phoneOk=digits.length===10 || (digits.length===11 && digits[0]==="1");
+  if(!phoneOk && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  const pickup=v("pickup") || (TRIP&&TRIP.pickup) || "";
+  const destination=v("dropoff") || (TRIP&&TRIP.dropoff) || "";
+  if(!pickup && !destination) return null;
+  if(!hrDraftRef) hrDraftRef="LR-" + Math.random().toString(36).slice(2,8).toUpperCase();
+  const timeRaw=v("pickupTime"), ampm=v("pickupAmpm");
+  return {
+    source:"fare_calculator", clientRef:(TRIP&&TRIP.ref)||hrDraftRef,
+    name:v("riderName"), phone, email,
+    tripType:(TRIP&&TRIP.airport)?"Airport":"Basic ride",
+    pickup, destination,
+    date:v("rideDate"), time:timeRaw?(timeRaw+(ampm?" "+ampm:"")):"",
+    passengers:v("passengers"),
+    fareText:(TRIP&&TRIP.total)?("$"+TRIP.total.toFixed(2)):"",
+    fareTotalCents:(TRIP&&TRIP.total)?Math.round(TRIP.total*100):0
+  };
+}
+function hrSend(useBeacon){
+  try{
+    const draft=hrDraft(); if(!draft) return;
+    const body=JSON.stringify(draft);
+    if(body===hrLastSent) return;
+    hrLastSent=body;
+    const url="https://app.ltsfamily.com/api/public/booking-hand-raiser/leeway-rides";
+    if(useBeacon && navigator.sendBeacon){
+      navigator.sendBeacon(url, new Blob([body],{type:"text/plain;charset=UTF-8"}));
+    } else {
+      fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body,keepalive:true}).catch(()=>{});
+    }
+  }catch(e){}
+}
+document.addEventListener("input",()=>{ hrLastActivity=Date.now(); },true);
+setInterval(()=>{ if(Date.now()-hrLastActivity>=3*60*1000) hrSend(false); },30000);
+window.addEventListener("pagehide",()=>hrSend(true));
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="hidden") hrSend(true);
+  else hrLastActivity=Date.now();
+});
+
 // ===== WEBSITE BOOKING -> LTS CONNECT (Dec 11, 2026 — David approved) =====
 // The Web3Forms email above/below is byte-for-byte the same payload as
 // before; this second channel puts the request straight onto the LTS
@@ -809,7 +862,7 @@ async function sendBooking(){
   document.getElementById("errorBox3").classList.remove("show");
   // Reference minted ONCE per TRIP, not per click: a retry after a
   // network failure carries the same ref, so LTS Connect dedupes it.
-  if(!TRIP.ref) TRIP.ref="LR-" + Math.random().toString(36).slice(2,8).toUpperCase();
+  if(!TRIP.ref) TRIP.ref=hrDraftRef || ("LR-" + Math.random().toString(36).slice(2,8).toUpperCase());
   const ref=TRIP.ref;
   const fd=new FormData();
   fd.append("access_key", WEB3FORMS_KEY);
@@ -874,6 +927,7 @@ async function sendBooking(){
     });
     const settled=await Promise.allSettled([emailSend,ltsSend]);
     if(!settled.some(x=>x.status==="fulfilled")) throw new Error("submit failed");
+    hrCompleted=true;
     if(window.gtag){ gtag('event', 'quote_submission', {page_path: location.pathname, source: 'fare_calculator'}); }
     if(window.gtag){ gtag('event', 'booking_completed', {page_path: location.pathname, source: 'fare_calculator', booking_reference: ref, total_cents: Math.round(TRIP.total*100)}); }
     const cb=document.getElementById("confirmBox");

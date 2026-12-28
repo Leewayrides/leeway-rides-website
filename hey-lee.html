@@ -212,7 +212,7 @@ document.addEventListener('click', function(e){
     welcome:"Welcome to Leeway Rides! I'm Hey Lee, your virtual transportation assistant. Tap the microphone — or type — whenever you're ready.",
     tagline:"Leeway Rides · Pre-scheduled transportation — Shelby & Western NC",
     badge:"🤖 Hey Lee is an AI assistant — not a human dispatcher",
-    disclosure:"<strong>Before you start:</strong> If you speak, your browser sends your voice to <em>its own</em> speech service to turn it into text — Google for Chrome, Apple for Safari — so yes, audio does leave your device and is handled under that provider's privacy terms. Leeway Rides never receives or stores your audio — only the words, and only when you send them. Typing instead? Your words stay on this page until you send. <strong>Nothing reaches Leeway Rides until you review your details and tap “Send my request.”</strong> Hey Lee collects ride requests only — never medical details — and a ride is confirmed only after our dispatch team contacts you. Need a person right away? Book online at leewayrides.com and dispatch will contact you to confirm.",
+    disclosure:"<strong>Before you start:</strong> If you speak, your browser sends your voice to <em>its own</em> speech service to turn it into text — Google for Chrome, Apple for Safari — so yes, audio does leave your device and is handled under that provider's privacy terms. Leeway Rides never receives or stores your audio — only the words, and only when you send them. Typing instead? Your words stay on this page while you answer. <strong>If you start a booking, share contact details, and don't finish, the details you entered may be sent to dispatch so they can follow up on that ride.</strong> Hey Lee collects ride requests only — never medical details — and a ride is confirmed only after our dispatch team contacts you. Need a person right away? Book online at leewayrides.com and dispatch will contact you to confirm.",
     statusDefault:"Tap the microphone to talk, or type below.",
     statusStart:"Tap the microphone and tell me how I can help — or type below.",
     listening:"Listening… speak now.", hearing:"Hearing: ",
@@ -243,7 +243,7 @@ document.addEventListener('click', function(e){
       {key:'roundtrip', q:"Do you also need a ride back?", chips:['Yes','No']},
       {key:'recurring', q:"Is this a recurring ride — for example, every weekday to work, or regular appointments on set days? If so, tell me the pattern. If it's one-time, just say one-time.", chips:['One-time','Weekdays','Mon / Wed / Fri']},
       {key:'name', q:"Almost done. What's your name?", chips:[]},
-      {key:'phone', q:"And the best phone number for dispatch to reach you?", chips:[]},
+      {key:'phone', q:"And the best phone number for dispatch to reach you? If you don't finish this request, dispatch may use it to follow up on your ride.", chips:[]},
       {key:'stops', q:"Any stops along the way? If so, tell me the stop address — or say none.", chips:['None']},
       {key:'flight', q:"", chips:[]}
     ],
@@ -287,7 +287,7 @@ document.addEventListener('click', function(e){
     welcome:"Bienvenido a Leeway Rides. Soy Hey Lee, su asistente virtual de transporte. Toque el micrófono — o escriba — cuando esté listo.",
     tagline:"Leeway Rides · Transporte programado — Shelby y el oeste de Carolina del Norte",
     badge:"🤖 Hey Lee es un asistente de IA — no un despachador humano",
-    disclosure:"<strong>Antes de comenzar:</strong> Si habla, su navegador envía su voz a <em>su propio</em> servicio de voz para convertirla en texto — Google en Chrome, Apple en Safari — así que sí, el audio sale de su dispositivo y se procesa según los términos de privacidad de ese proveedor. Leeway Rides nunca recibe ni guarda su audio — solo las palabras, y solo cuando usted las envía. ¿Prefiere escribir? Sus palabras permanecen en esta página hasta que las envíe. <strong>Nada llega a Leeway Rides hasta que usted revise sus datos y toque «Enviar mi solicitud».</strong> Hey Lee solo recopila solicitudes de viaje — nunca detalles médicos — y un viaje se confirma solo después de que nuestro equipo de despacho le contacte. ¿Necesita una persona ahora? Reserve en línea en leewayrides.com y despacho le contactará para confirmar.",
+    disclosure:"<strong>Antes de comenzar:</strong> Si habla, su navegador envía su voz a <em>su propio</em> servicio de voz para convertirla en texto — Google en Chrome, Apple en Safari — así que sí, el audio sale de su dispositivo y se procesa según los términos de privacidad de ese proveedor. Leeway Rides nunca recibe ni guarda su audio — solo las palabras, y solo cuando usted las envía. ¿Prefiere escribir? Sus palabras permanecen en esta página mientras responde. <strong>Si comienza una reserva, comparte sus datos de contacto y no la termina, los datos que ingresó pueden enviarse a despacho para que le contacte sobre ese viaje.</strong> Hey Lee solo recopila solicitudes de viaje — nunca detalles médicos — y un viaje se confirma solo después de que nuestro equipo de despacho le contacte. ¿Necesita una persona ahora? Reserve en línea en leewayrides.com y despacho le contactará para confirmar.",
     statusDefault:"Toque el micrófono para hablar, o escriba abajo.",
     statusStart:"Toque el micrófono y dígame cómo puedo ayudarle — o escriba abajo.",
     listening:"Escuchando… hable ahora.", hearing:"Escuchando: ",
@@ -318,7 +318,7 @@ document.addEventListener('click', function(e){
       {key:'roundtrip', q:"¿También necesita el viaje de regreso?", chips:['Sí','No']},
       {key:'recurring', q:"¿Es un viaje recurrente — por ejemplo, al trabajo entre semana o citas regulares en días fijos? Si es así, dígame el patrón. Si es una sola vez, diga «una vez».", chips:['Una sola vez','Entre semana','Lun / Mié / Vie']},
       {key:'name', q:"Casi terminamos. ¿Cuál es su nombre?", chips:[]},
-      {key:'phone', q:"¿Y el mejor número de teléfono para que despacho le contacte?", chips:[]},
+      {key:'phone', q:"¿Y el mejor número de teléfono para que despacho le contacte? Si no termina esta solicitud, despacho puede usarlo para contactarle sobre su viaje.", chips:[]},
       {key:'stops', q:"¿Alguna parada en el camino? Si es así, dígame la dirección de la parada — o diga ninguna.", chips:['Ninguna']},
       {key:'flight', q:"", chips:[]}
     ],
@@ -819,6 +819,60 @@ document.addEventListener('click', function(e){
     }catch(e){}
   }
 
+  /* Abandoned-booking hand-raiser (Dec 28, 2026 — David approved):
+     if a visitor starts a booking, gives contact details (the
+     disclosure + phone question say dispatch may follow up), and
+     then goes quiet or leaves without sending, the partial draft
+     goes to dispatch so a human can call back fast. Only what they
+     typed; the server waits a finish window and a completed booking
+     suppresses the lead. Demo mode and callback flow never capture. */
+  var hrLastActivity=Date.now(), hrLastSent='', hrCompleted=false;
+  function hrDraftHL(){
+    if(hrCompleted || (demoMode && demoMode.checked)) return null;
+    if(mode!=='booking' && mode!=='summary') return null;
+    if(summaryEl.dataset.kind==='callback') return null;
+    var sum = mode==='summary';
+    var val=function(id, fallback){ var el=$(id); var v=sum && el ? el.value.trim() : ''; return v || fallback || ''; };
+    var phone=val('f_phone', answers.phone), email=val('f_email', answers.email);
+    if(!cleanPhoneHL(phone) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+    if(!ltsRef) ltsRef='LR-'+Math.random().toString(36).slice(2,8).toUpperCase();
+    return {
+      source:'hey_lee', clientRef:ltsRef,
+      name:val('f_name', answers.name), phone:phone, email:email,
+      tripType:val('f_service', answers.service),
+      pickup:val('f_pickup', answers.pickup),
+      destination:val('f_destination', answers.destination),
+      date:val('f_dateconfirmed', answers.dateConfirmed||answers.date),
+      time:val('f_time', answers.time),
+      passengers:val('f_passengers', answers.passengers),
+      language:(lang==='es')?'Español':'English',
+      fareText:sum ? $('f_fare').value : '',
+      fareTotalCents:(typeof fareQuote!=='undefined' && fareQuote && fareQuote.total) ? Math.round(fareQuote.total*100) : 0
+    };
+  }
+  function hrSendHL(useBeacon){
+    try{
+      var draft=hrDraftHL(); if(!draft) return;
+      var body=JSON.stringify(draft);
+      if(body===hrLastSent) return;
+      hrLastSent=body;
+      var url='https://app.ltsfamily.com/api/public/booking-hand-raiser/leeway-rides';
+      if(useBeacon && navigator.sendBeacon){
+        navigator.sendBeacon(url, new Blob([body],{type:'text/plain;charset=UTF-8'}));
+      } else {
+        fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:body,keepalive:true}).catch(function(){});
+      }
+    }catch(e){}
+  }
+  setInterval(function(){
+    if(Date.now()-hrLastActivity>=3*60*1000) hrSendHL(false);
+  },30000);
+  window.addEventListener('pagehide', function(){ hrSendHL(true); });
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState==='hidden') hrSendHL(true);
+    else hrLastActivity=Date.now();
+  });
+
   function faqAnswer(text){
     var t=' '+text.toLowerCase()+' ';
     for(var i=0;i<FAQ.length;i++){ for(var j=0;j<FAQ[i].k.length;j++){ if(t.indexOf(FAQ[i].k[j])>-1){ if(FAQ[i].k[j]==='how much') quoteArmed=true; return FAQ[i].a[lang]; } } }
@@ -1172,6 +1226,7 @@ document.addEventListener('click', function(e){
   }
 
   function handleUser(text){
+    hrLastActivity=Date.now();
     if(!text) return;
     if(!reprocessing){ stopSpeech(); addMsg(text,'me'); } // a new turn interrupts her; her own lines never do
     if(mode==='langconfirm'){
@@ -1368,7 +1423,7 @@ document.addEventListener('click', function(e){
     var sb=$('confirmSend'); sb.disabled=false; sb.textContent=T[lang].sendBtn;
     summaryEl.querySelectorAll('input,textarea,select').forEach(function(el){ el.disabled=false; el.style.borderColor=''; el.style.boxShadow=''; });
     var sm=$('sentMsg'); sm.style.display='none'; sm.innerHTML='';
-    summaryEl.style.display='none'; mode='menu'; answers={}; ltsRef=null; cbAnswers={}; fareQuote=null; qState=null; quoteArmed=false; stepIdx=-1; cbIdx=-1; awaitingDate=null; dateCandidate=null;
+    summaryEl.style.display='none'; mode='menu'; answers={}; ltsRef=null; hrCompleted=false; hrLastSent=''; hrLastActivity=Date.now(); cbAnswers={}; fareQuote=null; qState=null; quoteArmed=false; stepIdx=-1; cbIdx=-1; awaitingDate=null; dateCandidate=null;
     leeSay(T[lang].startOverSay+' '+T[lang].greeting); menuChips();
   };
 
@@ -1472,11 +1527,13 @@ document.addEventListener('click', function(e){
       if(window.gtag){ gtag('event', 'hey_lee_submission', {page_path: location.pathname}); }
       if(kind==='callback'){ m.innerHTML=T[lang].sentCb; leeSay(T[lang].sentCbSay); }
       else { m.innerHTML=T[lang].sentBooking; leeSay(T[lang].sentBookingSay); }
+      hrCompleted=true;
       mode='done';
     })
     .catch(function(){ var m=$('sentMsg'); m.style.display='block'; m.innerHTML=T[lang].sentFail; btn.disabled=false; btn.textContent=T[lang].sendBtn; });
   };
 
+  summaryEl.addEventListener('input', function(){ hrLastActivity=Date.now(); });
   if(voiceOut) voiceOut.addEventListener('change', function(){ if(!voiceOut.checked) stopSpeech(); });
   applyLang(lang, false);
   if(!SR) statusEl.textContent=T[lang].noVoiceBrowser;

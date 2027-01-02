@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>What Is NEMT Dispatch Software? A Plain-Language Guide | LTS Connect</title>
+    <meta name="description" content="NEMT dispatch software explained without the sales pitch: what it does (scheduling, dispatch board, driver files, billing, proof of service), what to look for, and what it costs — from LTS Connect, built by a company that runs its own NEMT operation on it.">
+    <meta property="og:title" content="What Is NEMT Dispatch Software? A Plain-Language Guide | LTS Connect">
+    <meta property="og:description" content="NEMT dispatch software explained without the sales pitch: what it does, what to look for, and what it costs — from LTS Connect, built by a company that runs its own NEMT operation on it.">
+    <meta property="og:type" content="article">
+    <meta property="og:image" content="https://leewayrides.com/7689.png">
+    <meta property="og:url" content="https://leewayrides.com/lts/nemt-dispatch-software.html">
+    <meta property="og:site_name" content="LTS Connect">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="What Is NEMT Dispatch Software? A Plain-Language Guide | LTS Connect">
+    <meta name="twitter:description" content="NEMT dispatch software explained without the sales pitch: what it does, what to look for, and what it costs — from LTS Connect, built by a company that runs its own NEMT operation on it.">
+    <meta name="twitter:image" content="https://leewayrides.com/7689.png">
+    <link rel="canonical" href="https://leewayrides.com/lts/nemt-dispatch-software.html">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary-purple: #1b022b; --secondary-purple: #2a0845; --accent-gold: #f3ad21; --light-gold: #ffcf68; --gold-gradient: linear-gradient(135deg, #f3ad21 0%, #ffcf68 50%, #c48206 100%); --text-light: #ffffff; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body { background-color: var(--primary-purple); color: var(--text-light); line-height: 1.6; overflow-x: hidden; }
+        h1, h2, h3, h4 { font-family: 'Montserrat', sans-serif; }
+        .top-bar { background: #11011c; padding: 8px 5%; display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; border-bottom: 1px solid rgba(243, 173, 33, 0.3); flex-wrap: wrap; gap: 10px; }
+        .top-bar-links { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        .top-bar a { color: var(--accent-gold); text-decoration: none; font-weight: 600; }
+        header { background: rgba(27, 2, 43, 0.95); padding: 15px 5%; position: sticky; top: 0; z-index: 1000; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+        .logo-img { height: 50px; width: auto; }
+        nav ul { display: flex; list-style: none; gap: 20px; align-items: center; flex-wrap: wrap; }
+        nav a { color: #fff; text-decoration: none; font-weight: 500; font-size: 0.95rem; }
+        nav a:hover { color: var(--accent-gold); }
+        .btn-gold { background: var(--gold-gradient); color: var(--primary-purple); padding: 10px 20px; border-radius: 30px; text-decoration: none; font-weight: 700; text-transform: uppercase; font-size: 0.85rem; border: none; cursor: pointer; display: inline-block; }
+        .hero { padding: 60px 5%; background: radial-gradient(circle at center, var(--secondary-purple) 0%, var(--primary-purple) 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; width: 100%; box-sizing: border-box; }
+        .hero-content h1 { font-size: 2.4rem; line-height: 1.15; margin-bottom: 15px; }
+        .hero-subtitle { font-size: 1.05rem; color: var(--accent-gold); letter-spacing: 2px; margin-bottom: 15px; font-weight: 700; text-transform: uppercase; }
+        .hero-content p { color: #ddd; margin-bottom: 25px; font-size: 1.05rem; }
+        .hero-ctas { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        .content-section { padding: 60px 5%; max-width: 1000px; margin: auto; width: 100%; box-sizing: border-box; }
+        .content-section h2 { font-size: 1.9rem; color: var(--accent-gold); margin: 38px 0 14px; text-transform: uppercase; word-break: break-word; }
+        .content-section h2:first-child { margin-top: 0; }
+        .content-section p { margin-bottom: 18px; font-size: 1rem; color: #ddd; }
+        .content-section ul { margin: 0 0 18px 22px; color: #ddd; }
+        .content-section li { margin-bottom: 8px; }
+        .content-section a { color: var(--accent-gold); }
+        .quote-box { background: var(--secondary-purple); border: 2px solid var(--accent-gold); padding: 36px; border-radius: 15px; margin-top: 46px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); text-align: center; }
+        .quote-box h3 { color: var(--light-gold); margin-bottom: 14px; font-size: 1.7rem; text-transform: uppercase; }
+        footer { background: #09000f; padding: 40px 5% 20px; border-top: 1px solid rgba(255,255,255,0.1); text-align: center; }
+        footer a { color: var(--accent-gold); text-decoration: none; font-weight: 600; }
+        .copyright { font-size: 0.8rem; color: #777; margin-top: 15px; }
+        @media (max-width: 768px) { header { flex-direction: column; gap: 15px; } .hero { grid-template-columns: 1fr; text-align: center; } .hero-ctas { justify-content: center; } .quote-box { padding: 22px; } }
+        .mobile-action-bar { display: none; }
+        @media (max-width: 768px) { .mobile-action-bar { display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 1100; background: #11011c; border-top: 2px solid var(--accent-gold); } .mobile-action-bar a { flex: 1; text-align: center; padding: 14px 5px; color: #fff; text-decoration: none; font-weight: 700; font-size: 0.95rem; } .mobile-action-bar a.gold { background: var(--gold-gradient); color: var(--primary-purple); } body { padding-bottom: 52px; } }
+    </style>
+    <script type="application/ld+json">
+    {"@context": "https://schema.org", "@type": "Article", "headline": "What Is NEMT Dispatch Software? A Plain-Language Guide for Small Companies", "description": "NEMT dispatch software explained without the sales pitch: what it does (scheduling, dispatch board, driver files, billing, proof of service), what to look for, and what it costs.", "datePublished": "2027-01-02", "author": {"@type": "Organization", "name": "LTS Connect Network Inc.", "url": "https://app.ltsfamily.com"}, "publisher": {"@type": "Organization", "name": "LTS Connect Network Inc.", "url": "https://app.ltsfamily.com"}, "mainEntityOfPage": "https://leewayrides.com/lts/nemt-dispatch-software.html"}
+    </script>
+<!-- Google Analytics 4 (Leeway Rides) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-8Z82NGV6BC"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-8Z82NGV6BC');
+</script>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#f3ad21">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="LTS Connect">
+</head><body>
+    <div class="top-bar">
+        <div><i class="fa-solid fa-network-wired"></i> LTS Connect — Helping People Create Freedom Through Transportation</div>
+        <div class="top-bar-links"><a href="https://app.ltsfamily.com" target="_blank" rel="noopener">Register Free</a><span>|</span><a href="index.html">LTS Articles</a><span>|</span><a href="../pages/partners.html">Partners</a></div>
+    </div>
+    <header>
+        <a href="../index.html"><img src="../7689.png" alt="LTS Connect Network" class="logo-img" width="150" height="50"></a>
+        <nav><ul>
+            <li><a href="../index.html">Leeway Rides</a></li><li><a href="../pages/partners.html">Partners</a></li><li><a href="index.html">LTS Articles</a></li><li><a href="../blog/index.html">Leeway Blog</a></li>
+        </ul></nav>
+        <a href="https://app.ltsfamily.com" target="_blank" rel="noopener" class="btn-gold">Register Free</a>
+    </header>
+    <main role="main">
+    <section class="hero" style="min-height:auto;padding:50px 5%;">
+        <div class="hero-content">
+            <div class="hero-subtitle">LTS Connect — For Transportation Companies</div>
+            <h1 style="font-size:2.2rem;">What Is NEMT Dispatch Software? A Plain-Language Guide for Small Companies</h1>
+            <p>If you run a non-emergency medical transportation company, you have heard the term. This guide explains what dispatch software actually does day to day — scheduling, the dispatch board, driver files, billing and proof of service — what to look for before you pay for any of it, and what it should cost. No hype: we operate an NEMT company ourselves, and we built our software because we needed it.</p>
+            <div class="hero-ctas"><a href="https://app.ltsfamily.com" target="_blank" rel="noopener" class="btn-gold" style="font-size:1rem;padding:14px 28px;">Register Free — No Card Required</a></div>
+        </div>
+        <div style="text-align:center;"><img src="../7689.png" alt="LTS Connect" width="300" height="300" style="max-width:70%;filter:drop-shadow(0 10px 20px rgba(0,0,0,0.6));"></div>
+    </section>
+    <section class="content-section">
+<h2>The Short Answer</h2>
+<p>NEMT dispatch software is the system a medical transportation company uses to take trip requests, schedule them, assign them to drivers, track each trip through the day, and bill for the work afterward — all in one place, instead of across paper trip sheets, phone calls, texts and spreadsheets. If your operation lives in your phone and a notebook, dispatch software is the notebook, the calendar, the filing cabinet and the billing desk, connected.</p>
+<h2>What It Actually Does, Piece by Piece</h2>
+<ul>
+<li><strong>Scheduling:</strong> trips are entered once — pickup, destination, appointment time, rider contact — and recurring trips (dialysis three times a week, standing work rides) repeat without being re-typed.</li>
+<li><strong>A dispatch board:</strong> one live view of the day: which trips are new, scheduled, assigned, en route, completed or cancelled. When something changes, everybody looking at the board sees the same truth.</li>
+<li><strong>Driver management:</strong> each driver has a file — license, insurance, vehicle, background documents — with expirations visible before they become a compliance problem. Trips are offered to drivers in the app, and drivers accept or decline there, instead of through a chain of phone calls.</li>
+<li><strong>Partner trip requests:</strong> facilities, brokers and partner companies can send trip requests into your board in an organized way — with the offered rate shown — instead of as voicemails and fax sheets.</li>
+<li><strong>Billing and proof of service:</strong> completed trips generate invoices, and the proof that the trip happened (times, rider, route) is attached to the record. This is where software earns its keep: unbilled completed trips are money you already worked for and never collected.</li>
+<li><strong>Business visibility:</strong> at the end of the week you can see what ran, what is owed to you, which drivers are carrying the load, and where trips went uncovered — the numbers an owner needs to run the company instead of guessing.</li>
+</ul>
+<h2>What to Look For Before You Choose</h2>
+<ul>
+<li><strong>Built for pre-scheduled work.</strong> NEMT is booked ahead, not hailed. Software designed for on-demand taxi dispatch solves a different problem.</li>
+<li><strong>Your company stays your company.</strong> Your name, your prices, your drivers, your customer relationships. Software should be the back office, not the brand your customers see.</li>
+<li><strong>Driver files with expiration tracking.</strong> If the system cannot warn you before a license or insurance document lapses, it is a calendar, not a management system.</li>
+<li><strong>Billing that starts from the trip.</strong> The invoice should be built from the completed trip record — fare, mileage, proof of service — not re-typed into a second system.</li>
+<li><strong>An honest free tier.</strong> A small company should be able to start, run real trips, and learn the system before money changes hands.</li>
+<li><strong>No promises it cannot keep.</strong> If a vendor guarantees you contracts, riders or revenue, walk away. Software organizes work; it does not invent it.</li>
+</ul>
+<h2>What It Costs at LTS Connect</h2>
+<p>We will put our own numbers on the table. LTS Connect's <strong>Standard tier is free</strong> — no card required, no automatic conversion to a paid plan. Published paid tiers are Professional at $299/month and Enterprise at $399/month for companies that outgrow Standard. Fare money is always yours: payments between you and your customers or brokers never pass through LTS Connect.</p>
+<p>Why free at all? Because LTS Connect is a transportation business network, not just software. Our operating company, Leeway Rides in Shelby, North Carolina, runs on this platform every day. Independent companies on the network keep their identity, run their own operations, and gain access to partner trip opportunities — booked rides with the compensation shown before you accept, not leads you pay to chase.</p>
+<h2>Who This Is For</h2>
+<p>Owner-operators and small fleets running NEMT, taxi, black car, shuttle or other pre-scheduled transportation, who have outgrown the notebook — or who can see the day coming. If you are losing trips to disorganization, billing late, or turning down work because you cannot see your own board clearly, that is exactly the problem dispatch software exists to solve.</p>
+
+        <div class="quote-box">
+            <h3>Run Your Company on a Real Board</h3>
+            <p style="color:#ccc;font-size:0.95rem;margin-bottom:18px;">Register for LTS Connect Standard — free, no card required. Set up your company, add your drivers, and run your next week of trips on the board.</p>
+            <a href="https://app.ltsfamily.com" target="_blank" rel="noopener" class="btn-gold" style="font-size:1.05rem;padding:16px 32px;">Register Free at app.ltsfamily.com</a>
+            <p style="font-size:0.9rem;color:#ccc;margin-top:16px;">Want the bigger picture first? <a href="../pages/partners.html" style="color:var(--accent-gold);font-weight:700;text-decoration:none;">See how the partner network works</a> — or browse <a href="index.html" style="color:var(--accent-gold);font-weight:700;text-decoration:none;">all LTS Connect articles</a>.</p>
+        </div>
+        <p style="margin-top:30px;"><a href="index.html">&larr; All LTS Connect articles</a></p>
+    </section>
+    </main>
+    <footer>
+        <div style="margin-bottom: 10px;">LTS Connect Network Inc. &nbsp;|&nbsp; Helping People Create Freedom Through Transportation</div>
+        <div style="margin-bottom: 10px;">Platform: <a href="https://app.ltsfamily.com" target="_blank" rel="noopener">app.ltsfamily.com</a></div>
+        <div style="margin-bottom: 10px; font-size: .9rem;"><a href="../pages/partners.html">Partners</a> &nbsp;|&nbsp; <a href="index.html">LTS Articles</a> &nbsp;|&nbsp; <a href="../blog/index.html">Leeway Rides Blog</a> &nbsp;|&nbsp; <a href="../index.html">Leeway Rides</a></div>
+        <div class="copyright">&copy; 2026 LTS Connect Network Inc. All Rights Reserved.</div>
+    </footer>
+    <div class="mobile-action-bar"><a href="https://app.ltsfamily.com" target="_blank" rel="noopener" class="gold" style="flex:1.7;"><i class="fa-solid fa-network-wired"></i> Register Free</a><a href="index.html"><i class="fa-solid fa-newspaper"></i> Articles</a></div>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('/sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>

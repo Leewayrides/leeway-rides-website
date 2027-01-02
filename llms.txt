@@ -33,8 +33,8 @@
 - Morganton transportation: https://leewayrides.com/pages/morganton-transportation.html
 - Rutherfordton transportation: https://leewayrides.com/pages/rutherfordton-transportation.html
 - Rock Hill SC transportation: https://leewayrides.com/pages/rock-hill-transportation.html
-- Blog (transportation guides): https://leewayrides.com/blog/ — latest: how to get to Charlotte for a specialist appointment: https://leewayrides.com/blog/charlotte-specialist-appointment-transportation.html
-- LTS Connect articles (for transportation companies — dispatch software, billing, provider network): https://leewayrides.com/lts/ — latest: what is NEMT dispatch software: https://leewayrides.com/lts/nemt-dispatch-software.html
+- Blog (transportation guides): https://leewayrides.com/blog/ — latest: what NEMT actually covers and what it doesn't: https://leewayrides.com/blog/what-nemt-actually-covers.html ; how to get to Charlotte for a specialist appointment: https://leewayrides.com/blog/charlotte-specialist-appointment-transportation.html
+- LTS Connect articles (for transportation companies — dispatch software, billing, provider network): https://leewayrides.com/lts/ — latest: from paper trip sheets to a dispatch board: https://leewayrides.com/lts/paper-trip-sheets-to-dispatch-board.html ; what is NEMT dispatch software: https://leewayrides.com/lts/nemt-dispatch-software.html
 - Fare calculator (standard formula, no surge): https://leewayrides.com/fare-calculator.html
 - Transportation partnerships and subcontracting: https://leewayrides.com/pages/partners.html
 

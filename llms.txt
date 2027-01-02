@@ -17,6 +17,8 @@
 - Forest City and Rutherford County transportation: https://leewayrides.com/pages/forest-city-transportation.html
 - Charlotte (CLT) airport rides: https://leewayrides.com/pages/charlotte-airport-rides.html
 - Airport rides to CLT by city: Shelby https://leewayrides.com/pages/shelby-to-clt-airport.html · Kings Mountain https://leewayrides.com/pages/kings-mountain-to-clt-airport.html · Gastonia https://leewayrides.com/pages/gastonia-to-clt-airport.html · Forest City https://leewayrides.com/pages/forest-city-to-clt-airport.html · Cherryville https://leewayrides.com/pages/cherryville-to-clt-airport.html
+- Taxi service in Shelby (pre-scheduled taxi alternative): https://leewayrides.com/pages/taxi-service-shelby.html
+- Private transportation (personal rides, church, family, events): https://leewayrides.com/pages/private-transportation.html
 - Kings Mountain medical transportation: https://leewayrides.com/pages/kings-mountain-medical-transportation.html
 - Dialysis transportation (standing schedules): https://leewayrides.com/pages/dialysis-transportation.html
 - Scheduled recurring rides: https://leewayrides.com/pages/recurring-rides.html
@@ -40,3 +42,6 @@
 - Talk to Hey Lee, the Leeway Rides voice assistant: https://leewayrides.com/hey-lee.html
 - Questions? Call 704-967-5429 or book online at leewayrides.com — dispatch confirms every ride personally
 - A booking request is not a confirmed reservation; dispatch contacts every customer to confirm the ride and price.
+
+## For transportation companies
+- LTS Connect is the transportation business network behind Leeway Rides: dispatch board and scheduling, driver management, partner trip requests, billing and invoicing, and Hey Lee business intelligence for independent transportation companies. Standard is free, no card required: https://app.ltsfamily.com
